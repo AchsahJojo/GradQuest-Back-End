@@ -1,8 +1,17 @@
 import type { Excerpt } from "../crawl/excerpts";
 import type { JudgedPair } from "../facts/judge";
-import { MIN_STRONG_PAIRS, UNVERIFIED_FACULTY_SUBTITLE, isThinFaculty } from "../facts/match";
-import { isResumeHeaderNoise, scrubContactTokens } from "../resume/noise";
+import {
+  MIN_STRONG_PAIRS,
+  UNVERIFIED_FACULTY_SUBTITLE,
+  isThinFaculty,
+  isTitleOnlyCourse,
+  resumeRankPreference,
+} from "../facts/match";
+import { containsContactEvidence, isResumeHeaderNoise, scrubContactTokens } from "../resume/noise";
 import { guardNames, type AllowedNames, type NameRoster } from "./nameGuard";
+
+export const MAX_EVIDENCE_PER_SECTION = 3;
+export const MAX_SECTIONS_PER_LABEL = 2;
 
 export const DRAFT_LABEL = "Draft outline — edit before you use it";
 
@@ -48,11 +57,21 @@ export function weakOverlapParagraph(input: { schoolName: string; programName: s
   ].join(" ");
 }
 
+type LabeledPair = {
+  pair: JudgedPair;
+  pId: string;
+  thin: boolean;
+  titleOnly: boolean;
+};
+
 /** Scaffold-only outline: headers + prompts + evidence lists. No generated prose. */
 export function scaffoldOutline(input: DraftInput): DraftResult {
   const school = input.schoolName.trim() || "this school";
   const program = input.programName.trim() || "this program";
   const blocks: string[] = [];
+  const facts = resumeFacts(input.resumeChunks);
+  const labelUses = new Map<string, number>();
+  const openingUsedIds = new Set<string>();
 
   if (input.weak) {
     blocks.push(weakOverlapParagraph({ schoolName: school, programName: program }));
@@ -60,31 +79,42 @@ export function scaffoldOutline(input: DraftInput): DraftResult {
     blocks.push(`Optional motivation outline for ${program} at ${school}.`);
   }
 
-  const labeledPairs = input.weak
+  const labeledPairs: LabeledPair[] = input.weak
     ? []
-    : input.pairs.map((pair, index) => ({
-        pair: {
-          ...pair,
-          resume: resolveResumeCitation(pair.resume, input.resumeChunks, index + 1),
-        },
-        pId: `P${index + 1}`,
-        thin: isThinFaculty(pair.fact) || pair.fact.detail.trim() === "",
-      }));
+    : preferProjectPairs(
+        input.pairs.map((pair, index) => {
+          const resume =
+            resolveResumeCitation(pair.resume, facts, index + 1) ?? {
+              id: `R${index + 1}`,
+              text: scrubContactTokens(pair.resume.text).trim() || pair.resume.text.trim(),
+            };
+          return {
+            pair: { ...pair, resume },
+            pId: `P${index + 1}`,
+            thin: isThinFaculty(pair.fact) || pair.fact.detail.trim() === "",
+            titleOnly: isTitleOnlyCourse(pair.fact),
+          };
+        }),
+      );
 
-  const openingResume =
-    input.openingFact ??
-    pickOpeningFact(input.resumeChunks, 0) ??
-    (input.resumeChunks[0] ? { id: input.resumeChunks[0].id, text: input.resumeChunks[0].text } : undefined);
+  const openingResume = resolveResumeCitation(
+    input.openingFact ?? pickOpeningFact(input.resumeChunks, 0) ?? facts[0],
+    facts,
+    1,
+  );
 
   for (const header of SECTION_HEADERS) {
     const prompts: string[] = [];
-    const evidence: string[] = [];
+    const plannedEvidence: Array<{ id: string; text: string }> = [];
 
     if (header === "Opening") {
       prompts.push("Name the moment that made you want graduate study in this field. [STUDENT: add detail]");
-      if (openingResume) {
-        prompts.push(`Connect that opening to this résumé fact [${openingResume.id}].`);
-        evidence.push(evidenceLine(openingResume.id, openingResume.text));
+      if (openingResume && canUseLabel(openingResume.id, labelUses)) {
+        prompts.push(
+          `Connect that opening to this résumé fact: ${clip(openingResume.text)} [${openingResume.id}]. [STUDENT: add detail]`,
+        );
+        plannedEvidence.push(openingResume);
+        openingUsedIds.add(openingResume.id);
       } else {
         prompts.push("Connect that opening to a concrete résumé experience. [STUDENT: add detail]");
       }
@@ -95,24 +125,60 @@ export function scaffoldOutline(input: DraftInput): DraftResult {
 
     if (header === "Preparation & Experience") {
       if (input.weak) {
-        prompts.push("Describe one project, job, or course that prepared you. [STUDENT: add detail]");
-        prompts.push("Explain what you learned that you want to carry forward. [STUDENT: add detail]");
-        addResumeEvidence(evidence, input.resumeChunks.slice(0, 2));
-      } else {
-        const course = labeledPairs.find((item) => item.pair.fact.kind === "course");
-        const resume = course?.pair.resume ?? openingResume;
-        if (resume) {
-          prompts.push(`Explain how this experience prepared you for graduate study [${resume.id}].`);
-          evidence.push(evidenceLine(resume.id, resume.text));
+        const picks = pickUnusedResumeFacts(facts, labelUses, 2);
+        if (picks[0]) {
+          prompts.push(
+            `Describe what you did in this experience and what you learned: ${clip(picks[0].text)} [${picks[0].id}]. [STUDENT: add detail]`,
+          );
+          plannedEvidence.push(picks[0]);
         } else {
+          prompts.push("Describe one project, job, or course that prepared you. [STUDENT: add detail]");
+        }
+        if (picks[1]) {
+          prompts.push(
+            `Explain what you learned that you want to carry forward from: ${clip(picks[1].text)} [${picks[1].id}]. [STUDENT: add detail]`,
+          );
+          plannedEvidence.push(picks[1]);
+        } else {
+          prompts.push("Explain what you learned that you want to carry forward. [STUDENT: add detail]");
+        }
+      } else {
+        const course = labeledPairs.find(
+          (item) => item.pair.fact.kind === "course" && !item.titleOnly && canUseLabel(item.pId, labelUses),
+        );
+        const courseResumeUsable =
+          course &&
+          canUseLabel(course.pair.resume.id, labelUses) &&
+          !openingUsedIds.has(course.pair.resume.id);
+        const prepResume =
+          (courseResumeUsable ? course?.pair.resume : undefined) ??
+          pickUnusedResumeFacts(facts, labelUses, 1, openingUsedIds)[0];
+        // Avoid burning the Opening résumé label again before Goals/Conclusion need distinct pairs.
+        if (
+          prepResume &&
+          canUseLabel(prepResume.id, labelUses) &&
+          !(course && prepResume.id === course.pair.resume.id)
+        ) {
+          prompts.push(
+            `Explain how this experience prepared you for graduate study: ${clip(prepResume.text)} [${prepResume.id}]. [STUDENT: add detail]`,
+          );
+          plannedEvidence.push(prepResume);
+        } else if (!course) {
           prompts.push("Explain how a past experience prepared you for graduate study. [STUDENT: add detail]");
         }
-        if (course && !input.weak) {
+        if (course) {
+          const resumeCite =
+            canUseLabel(course.pair.resume.id, labelUses)
+              ? ` [${course.pair.resume.id}]`
+              : "";
           prompts.push(
-            `Say why you want to take ${course.pair.fact.name}, tied to your résumé [${course.pId}] [${course.pair.resume.id}].`,
+            `Say why you want to take ${course.pair.fact.name}, tied to: ${clip(course.pair.resume.text)} [${course.pId}]${resumeCite}. [STUDENT: add detail]`,
           );
-          evidence.push(evidenceLine(course.pId, `${course.pair.fact.name}. ${course.pair.fact.detail}`));
-          evidence.push(evidenceLine(course.pair.resume.id, course.pair.resume.text));
+          plannedEvidence.push({
+            id: course.pId,
+            text: `${course.pair.fact.name}. ${course.pair.fact.detail}`,
+          });
+          if (resumeCite) plannedEvidence.push(course.pair.resume);
         } else {
           prompts.push("Name a course you want to take and why it fits your background. [STUDENT: add detail]");
         }
@@ -122,56 +188,89 @@ export function scaffoldOutline(input: DraftInput): DraftResult {
     if (header === "Goals & Program Fit") {
       prompts.push("State a research or career goal for this program. [STUDENT: add detail]");
       if (input.weak) {
-        prompts.push("Name a faculty member or research area only if you can verify it yourself. [STUDENT: add detail]");
-        addResumeEvidence(evidence, input.resumeChunks.slice(0, 2));
+        prompts.push(
+          "Name a faculty member or research area only if you can verify it yourself. [STUDENT: add detail]",
+        );
       } else {
-        const faculty = labeledPairs.find((item) => item.pair.fact.kind === "faculty" && !item.thin);
-        const thinFaculty = labeledPairs.find((item) => item.pair.fact.kind === "faculty" && item.thin);
+        const faculty = labeledPairs.find(
+          (item) => item.pair.fact.kind === "faculty" && !item.thin && canUseLabel(item.pId, labelUses),
+        );
+        const thinFaculty = labeledPairs.find(
+          (item) => item.pair.fact.kind === "faculty" && item.thin && canUseLabel(item.pId, labelUses),
+        );
         if (faculty) {
+          const resumeCite = canUseLabel(faculty.pair.resume.id, labelUses)
+            ? ` [${faculty.pair.resume.id}]`
+            : "";
           prompts.push(
-            `Explain how your background connects to ${faculty.pair.fact.name}'s work described below [${faculty.pId}] [${faculty.pair.resume.id}].`,
+            `Explain how your background connects to ${faculty.pair.fact.name}'s work (${clip(faculty.pair.fact.detail)}): ${clip(faculty.pair.resume.text)} [${faculty.pId}]${resumeCite}. [STUDENT: add detail]`,
           );
-          evidence.push(evidenceLine(faculty.pId, `${faculty.pair.fact.name}. ${faculty.pair.fact.detail}`));
-          evidence.push(evidenceLine(faculty.pair.resume.id, faculty.pair.resume.text));
+          plannedEvidence.push({
+            id: faculty.pId,
+            text: `${faculty.pair.fact.name}. ${faculty.pair.fact.detail}`,
+          });
+          if (resumeCite) plannedEvidence.push(faculty.pair.resume);
         } else if (thinFaculty) {
           prompts.push(
             `${thinFaculty.pair.fact.name} is listed for this program, but research interests are not verified. Do not invent interests. Add only what you can verify yourself. [STUDENT: add detail]`,
           );
-          evidence.push(evidenceLine(thinFaculty.pId, `${thinFaculty.pair.fact.name}. ${UNVERIFIED_FACULTY_SUBTITLE}`));
+          plannedEvidence.push({
+            id: thinFaculty.pId,
+            text: `${thinFaculty.pair.fact.name}. ${UNVERIFIED_FACULTY_SUBTITLE}`,
+          });
         } else {
-          prompts.push("Connect your goal to a verified faculty interest or course from the evidence list. [STUDENT: add detail]");
-        }
-        for (const item of labeledPairs) {
-          if (item.pair.fact.kind === "faculty" && item.thin) continue;
-          if (faculty && item.pId === faculty.pId) continue;
-          if (item.pair.fact.kind === "course") {
-            evidence.push(evidenceLine(item.pId, `${item.pair.fact.name}. ${item.pair.fact.detail}`));
-            evidence.push(evidenceLine(item.pair.resume.id, item.pair.resume.text));
-          }
+          prompts.push(
+            "Connect your goal to a verified faculty interest or course from the evidence list. [STUDENT: add detail]",
+          );
         }
       }
     }
 
     if (header === "Conclusion") {
       prompts.push("Close by naming what you want to accomplish in the first year. [STUDENT: add detail]");
-      if (!input.weak && labeledPairs[0]) {
-        const first = labeledPairs[0];
-        if (!first.thin) {
+      if (!input.weak) {
+        const conclusionPair = pickConclusionPair(labeledPairs, labelUses, openingUsedIds);
+        if (conclusionPair && !conclusionPair.thin && !conclusionPair.titleOnly) {
+          const resumeCite = canUseLabel(conclusionPair.pair.resume.id, labelUses)
+            ? ` [${conclusionPair.pair.resume.id}]`
+            : "";
           prompts.push(
-            `End by tying one résumé fact to one program fact [${first.pair.resume.id}] [${first.pId}].`,
+            `End by tying this résumé fact to ${conclusionPair.pair.fact.name}: ${clip(conclusionPair.pair.resume.text)}${resumeCite} [${conclusionPair.pId}]. [STUDENT: add detail]`,
           );
-          evidence.push(evidenceLine(first.pair.resume.id, first.pair.resume.text));
-          evidence.push(evidenceLine(first.pId, `${first.pair.fact.name}. ${first.pair.fact.detail}`));
+          if (resumeCite) plannedEvidence.push(conclusionPair.pair.resume);
+          plannedEvidence.push({
+            id: conclusionPair.pId,
+            text: `${conclusionPair.pair.fact.name}. ${
+              conclusionPair.thin ? UNVERIFIED_FACULTY_SUBTITLE : conclusionPair.pair.fact.detail
+            }`,
+          });
+        } else {
+          const support = pickUnusedResumeFacts(facts, labelUses, 1, openingUsedIds)[0];
+          if (support) {
+            prompts.push(
+              `End with a specific goal you can support from: ${clip(support.text)} [${support.id}]. [STUDENT: add detail]`,
+            );
+            plannedEvidence.push(support);
+          } else {
+            prompts.push("End with a specific goal you can support from your résumé. [STUDENT: add detail]");
+          }
+        }
+      } else {
+        const support = pickUnusedResumeFacts(facts, labelUses, 1, openingUsedIds)[0];
+        if (support) {
+          prompts.push(
+            `End with a specific goal you can support from: ${clip(support.text)} [${support.id}]. [STUDENT: add detail]`,
+          );
+          plannedEvidence.push(support);
         } else {
           prompts.push("End with a specific goal you can support from your résumé. [STUDENT: add detail]");
         }
-      } else {
-        prompts.push("End with a specific goal you can support from your résumé. [STUDENT: add detail]");
-        addResumeEvidence(evidence, input.resumeChunks.slice(0, 1));
       }
     }
 
-    blocks.push(formatSection(header, prompts.slice(0, 2), uniqueEvidence(evidence)));
+    const limitedPrompts = prompts.slice(0, 2);
+    const evidence = citedEvidenceOnly(limitedPrompts, plannedEvidence, labelUses);
+    blocks.push(formatSection(header, limitedPrompts, evidence));
   }
 
   const paragraph = blocks.join("\n\n").trim();
@@ -208,38 +307,105 @@ function evidenceLine(id: string, text: string): string {
   return `[${id}] ${clip(text.replace(/\s+/g, " ").trim())}`;
 }
 
-function addResumeEvidence(evidence: string[], chunks: Excerpt[]): void {
-  const facts = resumeFacts(chunks).slice(0, 2);
-  const source = facts.length > 0 ? facts : chunks.slice(0, 2);
-  for (const chunk of source) {
-    evidence.push(evidenceLine(chunk.id, chunk.text));
-  }
+function canUseLabel(id: string, labelUses: Map<string, number>): boolean {
+  return (labelUses.get(id) ?? 0) < MAX_SECTIONS_PER_LABEL;
 }
 
-function uniqueEvidence(lines: string[]): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const line of lines) {
-    if (seen.has(line)) continue;
-    seen.add(line);
-    out.push(line);
+function noteLabelUse(id: string, labelUses: Map<string, number>): void {
+  labelUses.set(id, (labelUses.get(id) ?? 0) + 1);
+}
+
+function preferProjectPairs(pairs: LabeledPair[]): LabeledPair[] {
+  return [...pairs].sort((left, right) => {
+    const pref =
+      resumeRankPreference(left.pair.resume.text) - resumeRankPreference(right.pair.resume.text);
+    if (pref !== 0) return pref;
+    return 0;
+  });
+}
+
+function pickUnusedResumeFacts(
+  facts: Excerpt[],
+  labelUses: Map<string, number>,
+  count: number,
+  avoid: Set<string> = new Set(),
+): Excerpt[] {
+  const ranked = [...facts].sort(
+    (left, right) => resumeRankPreference(left.text) - resumeRankPreference(right.text),
+  );
+  const out: Excerpt[] = [];
+  for (const fact of ranked) {
+    if (out.length >= count) break;
+    if (avoid.has(fact.id)) continue;
+    if (!canUseLabel(fact.id, labelUses)) continue;
+    if (containsContactEvidence(fact.text)) continue;
+    out.push(fact);
   }
   return out;
 }
 
+function pickConclusionPair(
+  pairs: LabeledPair[],
+  labelUses: Map<string, number>,
+  openingUsedIds: Set<string>,
+): LabeledPair | undefined {
+  const usable = pairs.filter(
+    (item) =>
+      !item.thin &&
+      !item.titleOnly &&
+      canUseLabel(item.pId, labelUses) &&
+      !openingUsedIds.has(item.pId) &&
+      !openingUsedIds.has(item.pair.resume.id),
+  );
+  const withResume = usable.filter((item) => canUseLabel(item.pair.resume.id, labelUses));
+  const pool = withResume.length > 0 ? withResume : usable;
+  const verifiedFaculty = pool.find((item) => item.pair.fact.kind === "faculty");
+  if (verifiedFaculty) return verifiedFaculty;
+  return pool[0];
+}
+
+/** Keep ≤3 evidence lines; only labels cited in this section's prompts; drop contact. */
+function citedEvidenceOnly(
+  prompts: string[],
+  planned: Array<{ id: string; text: string }>,
+  labelUses: Map<string, number>,
+): string[] {
+  const cited = new Set<string>();
+  for (const prompt of prompts) {
+    for (const match of prompt.matchAll(/\[(R\d+|P\d+)\]/g)) cited.add(match[1]);
+  }
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of planned) {
+    if (out.length >= MAX_EVIDENCE_PER_SECTION) break;
+    if (!cited.has(item.id)) continue;
+    if (seen.has(item.id)) continue;
+    if (containsContactEvidence(item.text)) continue;
+    seen.add(item.id);
+    out.push(evidenceLine(item.id, item.text));
+  }
+  // One section-use per unique label that appears in this section's prompts.
+  for (const id of cited) noteLabelUse(id, labelUses);
+  return out;
+}
+
 function resolveResumeCitation(
-  resume: Excerpt,
-  chunks: Excerpt[],
+  resume: Excerpt | undefined,
+  facts: Excerpt[],
   fallbackIndex: number,
-): Excerpt {
-  const text = resume.text.split("\n").map((line) => line.trim()).find(Boolean) ?? resume.text.trim();
-  if (resume.id.trim()) return { id: resume.id.trim(), text };
-  const sentence = resumeFacts(chunks).find(
+): Excerpt | undefined {
+  if (!resume) return undefined;
+  const text =
+    resume.text
+      .split("\n")
+      .map((line) => line.trim())
+      .find(Boolean) ?? resume.text.trim();
+  if (!text || containsContactEvidence(text)) return undefined;
+  const byText = facts.find(
     (item) => item.text === text || text.includes(item.text) || item.text.includes(text),
   );
-  if (sentence) return { id: sentence.id, text: sentence.text };
-  const chunk = chunks.find((item) => item.text.includes(text) || text.includes(item.text));
-  if (chunk) return { id: chunk.id, text };
+  if (byText) return { id: byText.id, text: byText.text };
+  if (/^R\d+$/.test(resume.id.trim())) return { id: resume.id.trim(), text };
   return { id: `R${fallbackIndex}`, text };
 }
 
@@ -340,21 +506,36 @@ export function forOutsideApplicants(excerpts: Excerpt[]): Excerpt[] {
 }
 
 export function resumeFacts(chunks: Excerpt[]): Excerpt[] {
-  return chunks.flatMap((chunk) => {
+  const byText = new Map<string, string>();
+  const out: Excerpt[] = [];
+  let next = 1;
+  for (const chunk of chunks) {
     const pieces = chunk.text.includes("\n")
       ? chunk.text
           .split(/\r?\n/)
           .map((line) => line.trim())
           .filter(Boolean)
       : [scrubContactTokens(chunk.text)];
-    return pieces
+    const sentences = pieces
       .filter((piece) => !isResumeHeaderNoise(piece))
       .flatMap((piece) => splitSentences(piece))
       .map((sentence) => scrubContactTokens(sentence).trim())
       .filter((sentence) => sentence.split(/\s+/).length >= 4)
       .filter((sentence) => !isResumeHeaderNoise(sentence))
-      .map((sentence) => ({ id: chunk.id, text: sentence }));
-  });
+      .filter((sentence) => !containsContactEvidence(sentence));
+    for (const sentence of sentences) {
+      const existing = byText.get(sentence);
+      if (existing) {
+        out.push({ id: existing, text: sentence });
+        continue;
+      }
+      const id = `R${next}`;
+      next += 1;
+      byText.set(sentence, id);
+      out.push({ id, text: sentence });
+    }
+  }
+  return out;
 }
 
 export function pickOpeningFact(chunks: Excerpt[], turn: number): Excerpt | undefined {
@@ -571,6 +752,7 @@ export function cohesiveDraft(text: string | null, input: DraftInput): string | 
 
 function knownCitationIds(input: DraftInput): Set<string> {
   const known = new Set([...input.resumeChunks, ...input.pageExcerpts].map((item) => item.id));
+  for (const fact of resumeFacts(input.resumeChunks)) known.add(fact.id);
   for (let index = 1; index <= input.pairs.length; index += 1) known.add(`P${index}`);
   return known;
 }

@@ -1,5 +1,5 @@
 import type { JudgedPair } from "../facts/judge";
-import { MIN_STRONG_PAIRS, isThinFaculty } from "../facts/match";
+import { MIN_STRONG_PAIRS, isThinFaculty, isTitleOnlyCourse } from "../facts/match";
 import type { FactKind } from "../facts/schema";
 
 const FACT_KINDS = new Set<string>(["overview", "requirement", "course", "faculty", "deadline"]);
@@ -18,6 +18,7 @@ type StoredPair = {
   sourceUrl: string;
   reason: string;
   researchVerified: boolean;
+  titleOnlyCourse: boolean;
 };
 
 export function keptPairsForDraft(
@@ -66,9 +67,12 @@ export function keptPairsForDraft(
   }
 
   const strong = pairs.filter((pair) => {
-    if (pair.fact.kind === "course") return true;
-    if (pair.fact.kind !== "faculty") return false;
     const stored = byId.get(pair.pairId);
+    if (pair.fact.kind === "course") {
+      if (stored) return !stored.titleOnlyCourse;
+      return !isTitleOnlyCourse(pair.fact);
+    }
+    if (pair.fact.kind !== "faculty") return false;
     if (stored) return stored.researchVerified;
     return !isThinFaculty(pair.fact);
   });
@@ -83,17 +87,22 @@ function storedPair(value: unknown): StoredPair | null {
   if (typeof row.factKind !== "string" || !FACT_KINDS.has(row.factKind)) return null;
   if (typeof row.factName !== "string" || typeof row.factDetail !== "string") return null;
   if (typeof row.sourceUrl !== "string" || typeof row.reason !== "string") return null;
+  const factForChecks = {
+    id: row.pairId,
+    kind: row.factKind as FactKind,
+    name: row.factName,
+    detail: row.factDetail,
+    sourceUrl: row.sourceUrl,
+    quote: "",
+  };
   const researchVerified =
     typeof row.researchVerified === "boolean"
       ? row.researchVerified
-      : row.factKind !== "faculty" || !isThinFaculty({
-          id: row.pairId,
-          kind: "faculty",
-          name: row.factName,
-          detail: row.factDetail,
-          sourceUrl: row.sourceUrl,
-          quote: "",
-        });
+      : row.factKind !== "faculty" || !isThinFaculty(factForChecks);
+  const titleOnlyCourse =
+    typeof row.titleOnlyCourse === "boolean"
+      ? row.titleOnlyCourse
+      : row.factKind === "course" && isTitleOnlyCourse(factForChecks);
   const resumeQuoteIds = Array.isArray(row.resumeQuoteIds)
     ? row.resumeQuoteIds.filter((id): id is string => typeof id === "string" && id.trim() !== "")
     : [];
@@ -114,5 +123,6 @@ function storedPair(value: unknown): StoredPair | null {
     sourceUrl: row.sourceUrl,
     reason: row.reason,
     researchVerified,
+    titleOnlyCourse,
   };
 }

@@ -38,7 +38,7 @@ import {
   splitSentences,
 } from "../src/draft/opening";
 import type { JudgedPair } from "../src/facts/judge";
-import { isResumeHeaderNoise } from "../src/resume/noise";
+import { containsContactEvidence, isResumeHeaderNoise } from "../src/resume/noise";
 import { resumeToChunks } from "../src/resume/text";
 
 const CSUF = "https://www.fullerton.edu/ecs/academics/graduate-admissions.html";
@@ -523,6 +523,203 @@ describe("draft", () => {
     expect(draft.paragraph).not.toMatch(/\[P\d+\]/);
   });
 
+  it("assigns stable unique R# labels so one label maps to one résumé sentence across the outline", () => {
+    const chunks = [
+      {
+        id: "chunk",
+        text: [
+          "I measured operating system scheduling latency on a research kernel for cyber-physical systems.",
+          "I completed coursework covering artificial intelligence, compilers, and embedded real-time systems.",
+          "I prototyped authenticated encryption for sensor packets using a small cryptography library.",
+        ].join(" "),
+      },
+    ];
+    const facts = resumeFacts(chunks);
+    expect(facts.map((fact) => fact.id)).toEqual(["R1", "R2", "R3"]);
+    expect(new Set(facts.map((fact) => fact.text)).size).toBe(3);
+
+    const draft = scaffoldOutline({
+      mode: "opening",
+      schoolName: "Cal Poly San Luis Obispo",
+      programName: "Computer Science, M.S.",
+      sopRequired: true,
+      pageStatus: "ok",
+      resumeChunks: chunks,
+      pageExcerpts: [],
+      pairs: [
+        judgedPair(
+          "course",
+          "CSE 571 Artificial Intelligence",
+          "Algorithms and knowledge representation for intelligent agents.",
+          facts[2].text,
+        ),
+        judgedPair(
+          "faculty",
+          "Tiffany Bao",
+          "Studies automated vulnerability discovery and security evaluation of software systems.",
+          facts[0].text,
+        ),
+      ],
+      weak: false,
+      openingFact: facts[0],
+    });
+
+    const byLabel = new Map<string, Set<string>>();
+    for (const match of draft.paragraph.matchAll(/^- \[(R\d+)\] (.+)$/gm)) {
+      const set = byLabel.get(match[1]) ?? new Set();
+      set.add(match[2].trim());
+      byLabel.set(match[1], set);
+    }
+    expect(byLabel.size).toBeGreaterThan(0);
+    for (const texts of byLabel.values()) {
+      expect(texts.size).toBe(1);
+    }
+    expect(draft.paragraph).toContain(`[R1] ${facts[0].text}`);
+    expect(draft.paragraph).not.toMatch(/^- \[R1\] .*coursework covering/m);
+  });
+
+  it("drops email and phone contact from evidence and résumé facts", () => {
+    expect(containsContactEvidence("Email me at achsah@example.com please now")).toBe(true);
+    expect(containsContactEvidence("Call (555) 123-4567 for details about work")).toBe(true);
+    expect(containsContactEvidence("I built a distributed log across three nodes.")).toBe(false);
+
+    const facts = resumeFacts([
+      {
+        id: "R1",
+        text: [
+          "Email: achsah@example.com",
+          "Phone: (555) 123-4567",
+          "https://achsah.wixsite.com/portfolio",
+          "I built a deep learning model that classified lab images with a convolutional network.",
+        ].join("\n"),
+      },
+    ]);
+    const joined = facts.map((fact) => fact.text).join("\n");
+    expect(joined).not.toContain("achsah@example.com");
+    expect(joined).not.toMatch(/555/);
+    expect(joined).not.toMatch(/wixsite/i);
+    expect(facts.some((fact) => /deep learning model/i.test(fact.text))).toBe(true);
+
+    const draft = scaffoldOutline({
+      mode: "opening",
+      schoolName: "Arizona State University",
+      programName: "Computer Science, M.S.",
+      sopRequired: true,
+      pageStatus: "ok",
+      resumeChunks: [
+        {
+          id: "R1",
+          text: "I built a deep learning model that classified lab images with a convolutional network.",
+        },
+      ],
+      pageExcerpts: [],
+      pairs: [],
+      weak: true,
+    });
+    expect(draft.paragraph).not.toMatch(/@/);
+    expect(draft.paragraph).not.toMatch(/\(\d{3}\)/);
+  });
+
+  it("keeps ≤3 cited-only evidence lines per section", () => {
+    const resumeA = "I built a compiler for a subset of Java in a senior project course.";
+    const resumeB = "I interned at a robotics startup writing Python tooling for sensor data pipelines.";
+    const resumeC = "I worked as a teaching assistant for data structures for two semesters.";
+    const draft = scaffoldOutline({
+      mode: "opening",
+      schoolName: "Arizona State University",
+      programName: "Computer Science, M.S.",
+      sopRequired: true,
+      pageStatus: "ok",
+      resumeChunks: [
+        { id: "R1", text: [resumeA, resumeB, resumeC].join(" ") },
+      ],
+      pageExcerpts: [],
+      pairs: [
+        judgedPair("course", "CSE 571 Artificial Intelligence", "Search and knowledge representation.", resumeA),
+        judgedPair(
+          "faculty",
+          "Adam Doupe",
+          "Studies web security and automated vulnerability discovery for large software systems.",
+          resumeB,
+        ),
+        judgedPair(
+          "faculty",
+          "Tiffany Bao",
+          "Studies automated vulnerability discovery and security evaluation of software systems.",
+          resumeC,
+        ),
+      ],
+      weak: false,
+    });
+
+    for (const header of ["Opening", "Preparation & Experience", "Goals & Program Fit", "Conclusion"]) {
+      const after = draft.paragraph.split(header)[1] ?? "";
+      const section =
+        after.split(/\n(?:Opening|Preparation & Experience|Goals & Program Fit|Conclusion)\n/)[0] ?? after;
+      const evidenceBlock = section.split("\nEvidence\n")[1];
+      if (!evidenceBlock) continue;
+      const lines = evidenceBlock
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line.startsWith("- ["));
+      expect(lines.length).toBeLessThanOrEqual(3);
+      const promptPart = section.split("\nEvidence\n")[0] ?? "";
+      for (const line of lines) {
+        const id = line.match(/\[(R\d+|P\d+)\]/)?.[1];
+        expect(id).toBeTruthy();
+        expect(promptPart).toContain(`[${id}]`);
+      }
+    }
+  });
+
+  it("limits each R/P label to two sections, keeps Opening≠Conclusion, and prefers verified faculty in Conclusion", () => {
+    const openText = "I measured operating system scheduling latency on a research kernel.";
+    const courseText = "I prototyped authenticated encryption for sensor packets.";
+    const facultyText = "I worked on wireless computer networks and cyber-physical monitoring.";
+    const draft = scaffoldOutline({
+      mode: "opening",
+      schoolName: "Arizona State University",
+      programName: "Computer Science, M.S.",
+      sopRequired: true,
+      pageStatus: "ok",
+      resumeChunks: [
+        { id: "R1", text: [openText, courseText, facultyText].join(" ") },
+      ],
+      pageExcerpts: [],
+      pairs: [
+        judgedPair("course", "CSE 543", "Advanced computer and network security topics for graduate students.", courseText),
+        judgedPair(
+          "faculty",
+          "Adam Doupe",
+          "Studies web security and automated vulnerability discovery for large software systems.",
+          facultyText,
+        ),
+      ],
+      weak: false,
+      openingFact: { id: "R1", text: openText },
+    });
+
+    const sections = ["Opening", "Preparation & Experience", "Goals & Program Fit", "Conclusion"].map(
+      (header) => {
+        const after = draft.paragraph.split(header)[1] ?? "";
+        return after.split(/\n(?:Opening|Preparation & Experience|Goals & Program Fit|Conclusion)\n/)[0] ?? after;
+      },
+    );
+    const uses = new Map<string, number>();
+    for (const section of sections) {
+      const ids = new Set([...section.matchAll(/\[(R\d+|P\d+)\]/g)].map((match) => match[1]));
+      for (const id of ids) uses.set(id, (uses.get(id) ?? 0) + 1);
+    }
+    expect([...uses.values()].every((count) => count <= 2)).toBe(true);
+
+    const openingIds = new Set([...sections[0].matchAll(/\[(R\d+|P\d+)\]/g)].map((match) => match[1]));
+    const conclusionIds = new Set([...sections[3].matchAll(/\[(R\d+|P\d+)\]/g)].map((match) => match[1]));
+    for (const id of openingIds) {
+      expect(conclusionIds.has(id)).toBe(false);
+    }
+    expect(sections[3]).toMatch(/Adam Doupe/);
+  });
+
   it("rejects a model paragraph that invents a portal prompt", () => {
     const input = {
       mode: "opening" as const,
@@ -936,7 +1133,7 @@ describe("draft shape", () => {
     const facts = resumeFacts(THREE_FACT_RESUME);
     const prompt = draftPrompt({ ...input, resumeChunks: THREE_FACT_RESUME, openingFact: facts[2] });
     expect(prompt).toContain(
-      "Open with this fact and no other: Interned at a robotics startup writing Python tooling for sensor data pipelines. [R1]",
+      "Open with this fact and no other: Interned at a robotics startup writing Python tooling for sensor data pipelines. [R3]",
     );
     expect(prompt).toContain("Open the first paragraph with the required opening fact given below");
   });
