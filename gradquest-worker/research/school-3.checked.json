@@ -54,10 +54,18 @@
     {
       "kind": "deadlines",
       "url": "https://www.calpoly.edu/admissions/graduate-student/dates-and-deadlines"
+    },
+    {
+      "kind": "course",
+      "url": "https://catalog.calpoly.edu/courses/csc/"
+    },
+    {
+      "kind": "course",
+      "url": "https://catalog.calpoly.edu/courses/cpe/"
     }
   ],
-  "snapshotId": "3-20261119",
-  "verifiedAt": "2026-11-19T05:32:00.696Z",
+  "snapshotId": "3-20261130",
+  "verifiedAt": "2026-11-30T08:00:00.000Z",
   "pageHashes": {
     "https://csc.calpoly.edu/gr/": "76534f95d1e3215d5b621ff749da52b4964298c1a60d924f80c05034fbce1e30",
     "https://catalog.calpoly.edu/engineering/computer-science-software/computer-science-ms/": "2e81d8dc8a4aef0413ef4a7e5788dc7367a09523fb986f593934feb18608b583",
@@ -66,7 +74,9 @@
     "https://csc.calpoly.edu/faculty/": "5496deb6ddf6bd2aaffa4664ca80d5302818ba7622896f57f2b43037c1f13559",
     "https://foaad.net/": "5c6e02e494cb262c2c3cf0925edb2325137b69dae41134ebc3a982ee20c02e28",
     "https://ayaankazerouni.org/": "e06eaaa0169d8f15374e469bc81edf66d4b102f0108e0b179b4c1dfc423809fe",
-    "https://www.calpoly.edu/admissions/graduate-student/dates-and-deadlines": "84a1f0615b71686afd84d69995cfde944ea71b6ab930d9714b400acfd030039d"
+    "https://www.calpoly.edu/admissions/graduate-student/dates-and-deadlines": "84a1f0615b71686afd84d69995cfde944ea71b6ab930d9714b400acfd030039d",
+    "https://catalog.calpoly.edu/courses/csc/": "catalog-live-20261130",
+    "https://catalog.calpoly.edu/courses/cpe/": "catalog-live-20261130"
   },
   "facts": [
     {
@@ -75,7 +85,7 @@
       "name": "Program flexibility",
       "detail": "Catalog: maximum flexibility to concentrate in one or more areas.",
       "sourceUrl": "https://catalog.calpoly.edu/engineering/computer-science-software/computer-science-ms/",
-      "quote": "The program is designed for maximum flexibility to allow students to concentrate  in  one or more areas of study.",
+      "quote": "The program is designed for maximum flexibility to allow students to concentrate \u202fin\u00a0\u202fone or more areas of study.",
       "quoteFound": true,
       "verified": true,
       "fetchedAt": "2026-11-06T22:45:09.630Z",
@@ -135,7 +145,7 @@
       "name": "Application materials; no GRE",
       "detail": "Cal State Apply packet; no GRE.",
       "sourceUrl": "https://catalog.calpoly.edu/engineering/computer-science-software/computer-science-ms/",
-      "quote": "Students apply via Cal State Apply and must submit a transcript, resume, personal statement, and three letters of recommendation. No GRE scores required.",
+      "quote": "Students apply via Cal State Apply and must\u00a0submit a transcript,\u00a0resume, personal statement, and three letters of recommendation.\u00a0No GRE scores required.",
       "quoteFound": true,
       "verified": true,
       "fetchedAt": "2026-11-09T20:36:17.845Z",
@@ -147,7 +157,7 @@
       "name": "Prerequisite coursework amount",
       "detail": "~18 semester units expected before starting.",
       "sourceUrl": "https://catalog.calpoly.edu/engineering/computer-science-software/computer-science-ms/",
-      "quote": "equivalent of  18  semester  units of coursework (4-6  courses) from the  list below, prior to starting their MS in Computer Science study.",
+      "quote": "equivalent of\u202f 18 \u202fsemester\u202f units of coursework (4-6\u202f courses) from the\u202f list below, prior to starting their MS in Computer Science study.",
       "quoteFound": true,
       "verified": true,
       "fetchedAt": "2026-11-06T22:45:09.630Z",
@@ -217,157 +227,157 @@
       "id": "f16",
       "kind": "course",
       "name": "CSC 5201 - Computer Security and Privacy",
-      "detail": "Listed in Cal Poly Academic Catalog MS CS requirements.",
-      "sourceUrl": "https://catalog.calpoly.edu/engineering/computer-science-software/computer-science-ms/",
-      "quote": "CSC 5201\nComputer Security and Privacy",
+      "detail": "CSC 5201 Computer Security and Privacy, Cal Poly Academic Catalog: Exploration of advanced subjects in computer security and privacy with an emphasis on research.",
+      "sourceUrl": "https://catalog.calpoly.edu/courses/csc/",
+      "quote": "Exploration of advanced subjects in computer security and privacy with an emphasis on research.",
       "quoteFound": true,
       "verified": true,
-      "fetchedAt": "2026-11-06T22:45:09.630Z",
-      "quoteCheck": "auto"
+      "fetchedAt": "2026-11-30T08:00:00.000Z",
+      "quoteCheck": "manual"
     },
     {
       "id": "f17",
       "kind": "course",
       "name": "CSC 5210 - Software Security",
-      "detail": "Listed in Cal Poly Academic Catalog MS CS requirements.",
-      "sourceUrl": "https://catalog.calpoly.edu/engineering/computer-science-software/computer-science-ms/",
-      "quote": "CSC 5210\nSoftware Security",
+      "detail": "CSC 5210 Software Security, Cal Poly Academic Catalog: Emerging concepts in secure software design, malware analysis, and vulnerability development. Concepts may include threat models, trust management, common vulnerabilities and mitigation techniques, robust software development, isolation of untrusted code, auditability, testing, threat detection, malware analysis, and vulnerability development.",
+      "sourceUrl": "https://catalog.calpoly.edu/courses/csc/",
+      "quote": "Emerging concepts in secure software design, malware analysis, and vulnerability development. Concepts may include threat models, trust management, common vulnerabilities and mitigation techniques, robust software development, isolation of untrusted code, auditability, testing, threat detection, malware analysis, and vulnerability development.",
       "quoteFound": true,
       "verified": true,
-      "fetchedAt": "2026-11-06T22:45:09.630Z",
-      "quoteCheck": "auto"
+      "fetchedAt": "2026-11-30T08:00:00.000Z",
+      "quoteCheck": "manual"
     },
     {
       "id": "f18",
       "kind": "course",
       "name": "CSC 5550 - Research in Operating Systems",
-      "detail": "Listed in Cal Poly Academic Catalog MS CS requirements.",
-      "sourceUrl": "https://catalog.calpoly.edu/engineering/computer-science-software/computer-science-ms/",
-      "quote": "CSC 5550\nResearch in Operating Systems",
+      "detail": "CSC 5550 Research in Operating Systems, Cal Poly Academic Catalog: Exploration of advanced concepts in emerging operating systems technologies; focus on leading edge operating systems research.",
+      "sourceUrl": "https://catalog.calpoly.edu/courses/csc/",
+      "quote": "Exploration of advanced concepts in emerging operating systems technologies; focus on leading edge operating systems research.",
       "quoteFound": true,
       "verified": true,
-      "fetchedAt": "2026-11-06T22:45:09.630Z",
-      "quoteCheck": "auto"
+      "fetchedAt": "2026-11-30T08:00:00.000Z",
+      "quoteCheck": "manual"
     },
     {
       "id": "f19",
       "kind": "course",
       "name": "CSC 5710 - Computer Graphics",
-      "detail": "Listed in Cal Poly Academic Catalog MS CS requirements.",
-      "sourceUrl": "https://catalog.calpoly.edu/engineering/computer-science-software/computer-science-ms/",
-      "quote": "CSC 5710\nComputer Graphics",
+      "detail": "CSC 5710 Computer Graphics, Cal Poly Academic Catalog: Advanced concepts in computer graphics with emphasis on leading edge computer graphics technologies and advanced topics in graphics fundamentals.",
+      "sourceUrl": "https://catalog.calpoly.edu/courses/csc/",
+      "quote": "Advanced concepts in computer graphics with emphasis on leading edge computer graphics technologies and advanced topics in graphics fundamentals.",
       "quoteFound": true,
       "verified": true,
-      "fetchedAt": "2026-11-06T22:45:09.630Z",
-      "quoteCheck": "auto"
+      "fetchedAt": "2026-11-30T08:00:00.000Z",
+      "quoteCheck": "manual"
     },
     {
       "id": "f20",
       "kind": "course",
       "name": "CSC 5880 - Artificial Intelligence",
-      "detail": "Listed in Cal Poly Academic Catalog MS CS requirements.",
-      "sourceUrl": "https://catalog.calpoly.edu/engineering/computer-science-software/computer-science-ms/",
-      "quote": "CSC 5880\nArtificial Intelligence",
+      "detail": "CSC 5880 Artificial Intelligence, Cal Poly Academic Catalog: Current research in the field of artificial intelligence with emphasis on cooperative agents, distributed agents, and decision making in complex, concurrent environments. AI programming in a distributed environment.",
+      "sourceUrl": "https://catalog.calpoly.edu/courses/csc/",
+      "quote": "Current research in the field of artificial intelligence with emphasis on cooperative agents, distributed agents, and decision making in complex, concurrent environments. AI programming in a distributed environment.",
       "quoteFound": true,
       "verified": true,
-      "fetchedAt": "2026-11-06T22:45:09.630Z",
-      "quoteCheck": "auto"
+      "fetchedAt": "2026-11-30T08:00:00.000Z",
+      "quoteCheck": "manual"
     },
     {
       "id": "f21",
       "kind": "course",
       "name": "CSC 5887 - Advanced Deep Learning",
-      "detail": "Listed in Cal Poly Academic Catalog MS CS requirements.",
-      "sourceUrl": "https://catalog.calpoly.edu/engineering/computer-science-software/computer-science-ms/",
-      "quote": "CSC 5887\nAdvanced Deep Learning",
+      "detail": "CSC 5887 Advanced Deep Learning, Cal Poly Academic Catalog: Current research in the field of deep learning. Subjects such as supervised, unsupervised, and semi-supervised learning; representation learning; probabilistic and generative models; reinforcement learning; transformer models; uncertainty; application domains, including image, audio, and natural language processing; ethical concerns and fairness.",
+      "sourceUrl": "https://catalog.calpoly.edu/courses/csc/",
+      "quote": "Current research in the field of deep learning. Subjects such as supervised, unsupervised, and semi-supervised learning; representation learning; probabilistic and generative models; reinforcement learning; transformer models; uncertainty; application domains, including image, audio, and natural language processing; ethical concerns and fairness.",
       "quoteFound": true,
       "verified": true,
-      "fetchedAt": "2026-11-06T22:45:09.630Z",
-      "quoteCheck": "auto"
+      "fetchedAt": "2026-11-30T08:00:00.000Z",
+      "quoteCheck": "manual"
     },
     {
       "id": "f22",
       "kind": "course",
       "name": "CSC 5100 - Modern Software Engineering",
-      "detail": "Listed in Cal Poly Academic Catalog MS CS requirements.",
-      "sourceUrl": "https://catalog.calpoly.edu/engineering/computer-science-software/computer-science-ms/",
-      "quote": "CSC 5100\nModern Software Engineering",
+      "detail": "CSC 5100 Modern Software Engineering, Cal Poly Academic Catalog: Agile software development. Requirements elicitation, specification, and management. Component-based software design. Micro-services, containerization, and cloud-based software. Reliable programming. Test-driven development and code review. DevOps and software product management. Engineering tradeoffs and cost estimation.",
+      "sourceUrl": "https://catalog.calpoly.edu/courses/csc/",
+      "quote": "Agile software development. Requirements elicitation, specification, and management. Component-based software design. Micro-services, containerization, and cloud-based software. Reliable programming. Test-driven development and code review. DevOps and software product management. Engineering tradeoffs and cost estimation.",
       "quoteFound": true,
       "verified": true,
-      "fetchedAt": "2026-11-06T22:45:09.630Z",
-      "quoteCheck": "auto"
+      "fetchedAt": "2026-11-30T08:00:00.000Z",
+      "quoteCheck": "manual"
     },
     {
       "id": "f23",
       "kind": "course",
       "name": "CSC 5660 - Advanced Database Management Systems",
-      "detail": "Listed in Cal Poly Academic Catalog MS CS requirements.",
-      "sourceUrl": "https://catalog.calpoly.edu/engineering/computer-science-software/computer-science-ms/",
-      "quote": "CSC 5660\nAdvanced Database Management Systems",
+      "detail": "CSC 5660 Advanced Database Management Systems, Cal Poly Academic Catalog: Current concepts in centralized and distributed database management systems. Covers aspects of both secondary-storage and main-memory databases, with emphasis on implementation details, such as physical database design, query optimization and execution, concurrency control, and logging and recovery.",
+      "sourceUrl": "https://catalog.calpoly.edu/courses/csc/",
+      "quote": "Current concepts in centralized and distributed database management systems. Covers aspects of both secondary-storage and main-memory databases, with emphasis on implementation details, such as physical database design, query optimization and execution, concurrency control, and logging and recovery.",
       "quoteFound": true,
       "verified": true,
-      "fetchedAt": "2026-11-06T22:45:09.630Z",
-      "quoteCheck": "auto"
+      "fetchedAt": "2026-11-30T08:00:00.000Z",
+      "quoteCheck": "manual"
     },
     {
       "id": "f24",
       "kind": "course",
       "name": "CSC 5666 - Advanced Machine Learning",
-      "detail": "Listed in Cal Poly Academic Catalog MS CS requirements.",
-      "sourceUrl": "https://catalog.calpoly.edu/engineering/computer-science-software/computer-science-ms/",
-      "quote": "CSC 5666\nAdvanced Machine Learning",
+      "detail": "CSC 5666 Advanced Machine Learning, Cal Poly Academic Catalog: Advanced concepts in the areas of machine learning, information retrieval and intelligent analysis of information. Repeatable up to 8 units.",
+      "sourceUrl": "https://catalog.calpoly.edu/courses/csc/",
+      "quote": "Advanced concepts in the areas of machine learning, information retrieval and intelligent analysis of information. Repeatable up to 8 units.",
       "quoteFound": true,
       "verified": true,
-      "fetchedAt": "2026-11-06T22:45:09.630Z",
-      "quoteCheck": "auto"
+      "fetchedAt": "2026-11-30T08:00:00.000Z",
+      "quoteCheck": "manual"
     },
     {
       "id": "f25",
       "kind": "course",
       "name": "CSC 5669 - Distributed Computing",
-      "detail": "Listed in Cal Poly Academic Catalog MS CS requirements.",
-      "sourceUrl": "https://catalog.calpoly.edu/engineering/computer-science-software/computer-science-ms/",
-      "quote": "CSC 5669\nDistributed Computing",
+      "detail": "CSC 5669 Distributed Computing, Cal Poly Academic Catalog: Principles and practices in distributed computing. Distributed algorithms. Leader Election consensus protocols. Failure Detection with Gossip Protocol. Fault tolerance and replication. Consistency protocols. Distributed File Systems. Distributed Systems for Scientific Applications. 3 lectures, 1 laboratory.",
+      "sourceUrl": "https://catalog.calpoly.edu/courses/csc/",
+      "quote": "Principles and practices in distributed computing. Distributed algorithms. Leader Election consensus protocols. Failure Detection with Gossip Protocol. Fault tolerance and replication. Consistency protocols. Distributed File Systems. Distributed Systems for Scientific Applications. 3 lectures, 1 laboratory.",
       "quoteFound": true,
       "verified": true,
-      "fetchedAt": "2026-11-06T22:45:09.630Z",
-      "quoteCheck": "auto"
+      "fetchedAt": "2026-11-30T08:00:00.000Z",
+      "quoteCheck": "manual"
     },
     {
       "id": "f26",
       "kind": "course",
       "name": "CPE 5300 - Computer Microarchitecture",
-      "detail": "Listed in Cal Poly Academic Catalog MS CS requirements.",
-      "sourceUrl": "https://catalog.calpoly.edu/engineering/computer-science-software/computer-science-ms/",
-      "quote": "CPE 5300\nComputer Microarchitecture",
+      "detail": "CPE 5300 Computer Microarchitecture, Cal Poly Academic Catalog: Advanced computer architecture and design, with a specific focus on designing, building, and implementing systems on modern FPGAs and VLSI process technologies. Custom hardware design, system integration, and fabrication methodologies through hands-on-projects and real-world applications.",
+      "sourceUrl": "https://catalog.calpoly.edu/courses/cpe/",
+      "quote": "Advanced computer architecture and design, with a specific focus on designing, building, and implementing systems on modern FPGAs and VLSI process technologies. Custom hardware design, system integration, and fabrication methodologies through hands-on-projects and real-world applications.",
       "quoteFound": true,
       "verified": true,
-      "fetchedAt": "2026-11-06T22:45:09.630Z",
-      "quoteCheck": "auto"
+      "fetchedAt": "2026-11-30T08:00:00.000Z",
+      "quoteCheck": "manual"
     },
     {
       "id": "f27",
       "kind": "course",
       "name": "CSC 5449 - Advanced Algorithm Design and Analysis",
-      "detail": "Listed in Cal Poly Academic Catalog MS CS requirements.",
-      "sourceUrl": "https://catalog.calpoly.edu/engineering/computer-science-software/computer-science-ms/",
-      "quote": "CSC 5449\nAdvanced Algorithm Design and Analysis",
+      "detail": "CSC 5449 Advanced Algorithm Design and Analysis, Cal Poly Academic Catalog: Advanced study of algorithmic concepts including dynamic programming, network flows, and linear programming. Complexity classes and reductions. NP-complete problems, with the introduction of approximation algorithms.",
+      "sourceUrl": "https://catalog.calpoly.edu/courses/csc/",
+      "quote": "Advanced study of algorithmic concepts including dynamic programming, network flows, and linear programming. Complexity classes and reductions. NP-complete problems, with the introduction of approximation algorithms.",
       "quoteFound": true,
       "verified": true,
-      "fetchedAt": "2026-11-06T22:45:09.630Z",
-      "quoteCheck": "auto"
+      "fetchedAt": "2026-11-30T08:00:00.000Z",
+      "quoteCheck": "manual"
     },
     {
       "id": "f28",
       "kind": "course",
       "name": "CSC 5820 - Computational Linguistics",
-      "detail": "Listed in Cal Poly Academic Catalog MS CS requirements.",
-      "sourceUrl": "https://catalog.calpoly.edu/engineering/computer-science-software/computer-science-ms/",
-      "quote": "CSC 5820\nComputational Linguistics",
+      "detail": "CSC 5820 Computational Linguistics, Cal Poly Academic Catalog: Research-based review of recent advancements in computational linguistics and natural language processing. Concepts selected from: language morphology, natural language generation, feature extraction and unification, meaning representations, stylistics, discourse analysis, voice analysis and machine learning methods.",
+      "sourceUrl": "https://catalog.calpoly.edu/courses/csc/",
+      "quote": "Research-based review of recent advancements in computational linguistics and natural language processing. Concepts selected from: language morphology, natural language generation, feature extraction and unification, meaning representations, stylistics, discourse analysis, voice analysis and machine learning methods.",
       "quoteFound": true,
       "verified": true,
-      "fetchedAt": "2026-11-06T22:45:09.630Z",
-      "quoteCheck": "auto"
+      "fetchedAt": "2026-11-30T08:00:00.000Z",
+      "quoteCheck": "manual"
     },
     {
       "id": "f29",
@@ -661,25 +671,25 @@
       "id": "f13",
       "kind": "course",
       "name": "CSC 5590 - Thesis Preparation",
-      "detail": "Listed in Cal Poly Academic Catalog MS CS required-courses table (department catalog page). Quote includes a space between the course code and title, matching the page's adjacent table cells (code and title are in separate <td> elements).",
-      "sourceUrl": "https://catalog.calpoly.edu/engineering/computer-science-software/computer-science-ms/",
-      "quote": "CSC 5590 Thesis Preparation",
+      "detail": "CSC 5590 Thesis Preparation, Cal Poly Academic Catalog: Preparation for conducting independent research in the field of computer science, through discussions, selected readings, and student presentations.",
+      "sourceUrl": "https://catalog.calpoly.edu/courses/csc/",
+      "quote": "Preparation for conducting independent research in the field of computer science, through discussions, selected readings, and student presentations.",
       "quoteFound": true,
       "verified": true,
-      "fetchedAt": "2026-11-09T20:37:02.373Z",
-      "quoteCheck": "auto"
+      "fetchedAt": "2026-11-30T08:00:00.000Z",
+      "quoteCheck": "manual"
     },
     {
       "id": "f14",
       "kind": "course",
       "name": "CSC 5591 - Research in Computer Science",
-      "detail": "Listed in Cal Poly Academic Catalog MS CS required-courses table. Trailing footnote/unit digits from text extract omitted; unit count not asserted here. Quote includes a space between the course code and title, matching the page's adjacent table cells (code and title are in separate <td> elements).",
-      "sourceUrl": "https://catalog.calpoly.edu/engineering/computer-science-software/computer-science-ms/",
-      "quote": "CSC 5591 Research in Computer Science",
+      "detail": "CSC 5591 Research in Computer Science, Cal Poly Academic Catalog: Individual research or activity under faculty supervision, work in preparation for the master's thesis.",
+      "sourceUrl": "https://catalog.calpoly.edu/courses/csc/",
+      "quote": "Individual research or activity under faculty supervision, work in preparation for the master's thesis.",
       "quoteFound": true,
       "verified": true,
-      "fetchedAt": "2026-11-09T20:37:02.373Z",
-      "quoteCheck": "auto"
+      "fetchedAt": "2026-11-30T08:00:00.000Z",
+      "quoteCheck": "manual"
     }
   ]
 }

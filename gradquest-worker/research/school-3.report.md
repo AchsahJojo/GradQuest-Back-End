@@ -1,5 +1,5 @@
 # Cal Poly San Luis Obispo — Computer Science, M.S.
-Snapshot: 3-20261119
+Snapshot: 3-20261130
 
 ## Failed quotes
 - [faculty] Javier Gonzalez-Sanchez (f55) — https://csc.calpoly.edu/faculty/
