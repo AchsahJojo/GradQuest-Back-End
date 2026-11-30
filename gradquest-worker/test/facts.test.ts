@@ -9,10 +9,12 @@ import {
   MATCH_VISIBLE_K,
   UNVERIFIED_FACULTY_SUBTITLE,
   consolidateCards,
+  countsTowardStrongPairs,
   cosine,
   embedTexts,
   facultySubtitle,
   isThinFaculty,
+  isTitleOnlyCourse,
   reportOverlap,
   splitVisibleCards,
   topPairs,
@@ -942,6 +944,68 @@ describe("reportOverlap", () => {
     expect(report.weak).toBe(true);
     expect(cards.find((card) => card.pairId === "thin")?.subtitle).toBe(UNVERIFIED_FACULTY_SUBTITLE);
   });
+
+  it("does not count title-only courses toward the strong-pair gate", () => {
+    const titleOnly: ProgramFact = {
+      id: "toc",
+      kind: "course",
+      name: "CSC 5880 - Artificial Intelligence",
+      detail: "Listed in Cal Poly Academic Catalog MS CS requirements.",
+      sourceUrl: "https://catalog.calpoly.edu/cs",
+      quote: "CSC 5880 Artificial Intelligence",
+    };
+    expect(isTitleOnlyCourse(titleOnly)).toBe(true);
+    const richFaculty: ProgramFact = {
+      id: "paul",
+      kind: "faculty",
+      name: "Paul Schmitt",
+      detail:
+        "Department-wide CSSE faculty listing (not MS-program-specific). Research interests: Networked Systems, Privacy, Internet Measurement, AI/ML for Networks",
+      sourceUrl: "https://csc.calpoly.edu/faculty/",
+      quote: "Networked Systems, Privacy",
+    };
+    const cards = consolidateCards([
+      { ...pair(titleOnly, "0:toc"), reason: "title overlap" },
+      { ...pair(richFaculty, "1:paul"), reason: "networks overlap" },
+    ]);
+    expect(cards.find((card) => card.pairId === "toc")?.titleOnlyCourse).toBe(true);
+    expect(countsTowardStrongPairs(cards.find((card) => card.pairId === "toc")!)).toBe(false);
+    expect(countsTowardStrongPairs(cards.find((card) => card.pairId === "paul")!)).toBe(true);
+    const report = reportOverlap(
+      [pair(titleOnly, "0:toc"), pair(richFaculty, "1:paul")],
+      [titleOnly, richFaculty],
+      cards,
+    );
+    expect(report.weak).toBe(true);
+  });
+});
+
+describe("project vs coursework ranking preference", () => {
+  it("prefers project/experience résumé text over coursework when scores are within 0.03", () => {
+    expect(MATCH_MIN_SCORE).toBe(0.6);
+    const coursework = matchExcerpt(
+      "cw",
+      "I completed coursework covering artificial intelligence, compilers, and embedded real-time systems.",
+    );
+    const project = matchExcerpt(
+      "pj",
+      "I built a deep learning model that classified lab images with a convolutional network.",
+    );
+    const fact = matchFact("ai", "course");
+    fact.name = "CSE 571 Artificial Intelligence";
+    fact.detail = "Algorithms and knowledge representation for intelligent agents.";
+    const pairs = topPairs(
+      [
+        [1.0, 0.0],
+        [0.98, 0.1],
+      ],
+      [[1.0, 0.0]],
+      [coursework, project],
+      [fact],
+      { k: 4, minScore: MATCH_MIN_SCORE },
+    );
+    expect(pairs[0]?.resume.id).toBe("pj");
+  });
 });
 
 describe("thin faculty and match cards", () => {
@@ -955,9 +1019,26 @@ describe("thin faculty and match cards", () => {
     const noResearch = { ...thin, detail: "ASU directory profile lists no research interests or research bio." };
     expect(isThinFaculty(noResearch)).toBe(true);
 
-    const rich = { ...thin, detail: "Research interests: computer security and systems." };
+    const rich = {
+      ...thin,
+      detail:
+        "Department faculty profile. Research interests: Networked Systems, Privacy, Internet Measurement, AI/ML for Networks",
+    };
     expect(isThinFaculty(rich)).toBe(false);
-    expect(facultySubtitle(rich)).toContain("computer security");
+    expect(facultySubtitle(rich)).toContain("Networked Systems");
+
+    const shortAfterChrome = {
+      ...thin,
+      detail: "Department faculty profile. Hardware-software boundary security.",
+    };
+    expect(isThinFaculty(shortAfterChrome)).toBe(true);
+
+    const personalSite = {
+      ...thin,
+      detail: "Department faculty profile. Natural language processing and games research topics.",
+      sourceUrl: "https://foaad.net/",
+    };
+    expect(isThinFaculty(personalSite)).toBe(true);
   });
 
   it("consolidates to one card per fact with faculty ≤2 and course ≤3 résumé quotes", () => {

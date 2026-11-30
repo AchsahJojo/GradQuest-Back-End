@@ -24,6 +24,7 @@ export type OverlapPairView = {
   factDetail: string;
   subtitle: string;
   researchVerified: boolean;
+  titleOnlyCourse: boolean;
   sourceUrl: string;
   reason: string;
   score: number;
@@ -109,6 +110,7 @@ export async function resolveOverlap(input: {
       factDetail: card.thinFaculty ? "" : card.fact.detail,
       subtitle: card.subtitle,
       researchVerified: card.researchVerified,
+      titleOnlyCourse: card.titleOnlyCourse,
       sourceUrl: card.fact.sourceUrl,
       reason: card.reason,
       score: card.score,
