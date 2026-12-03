@@ -1262,6 +1262,77 @@ describe("kept pairs and name guard", () => {
     expect(guarded.removed).toEqual([]);
   });
 
+  it("keeps Stephen R. Beard whole when a marker or a shorter roster name cuts the full name", () => {
+    const roster = {
+      faculty: ["Stephen Beard", "Stephen R. Beard", "R. Beard", "Daniel Frishberg"],
+      courses: ["CSC 5550 - Research in Operating Systems"],
+    };
+    const split = guardNames(
+      "I am interested in hardware-software boundary security with Stephen R. [STUDENT: add detail] Beard because I prototyped encryption.",
+      { faculty: ["Stephen R. Beard"], courses: [] },
+      roster,
+    );
+    expect(split.text).toContain("Stephen R. Beard");
+    expect(split.text).not.toContain("Stephen R. [STUDENT: add detail] Beard");
+    expect(split.removed).toEqual([]);
+
+    const chopped = guardNames(
+      "I am interested in hardware-software boundary security with Stephen R. Beard because I prototyped encryption.",
+      { faculty: ["Stephen Beard"], courses: [] },
+      roster,
+    );
+    expect(chopped.text).toContain("Stephen R. Beard");
+    expect(chopped.removed).toEqual([]);
+  });
+
+  it("keeps Stephen R. Beard contiguous after scaffoldOutline + guardNames", () => {
+    const roster = {
+      faculty: ["Stephen Beard", "Stephen R. Beard", "R. Beard", "Daniel Frishberg"],
+      courses: ["CSC 5550 - Research in Operating Systems"],
+    };
+    const resume =
+      "I prototyped authenticated encryption for sensor packets using a small cryptography library.";
+    const draft = scaffoldOutline({
+      mode: "opening",
+      schoolName: "Cal Poly San Luis Obispo",
+      programName: "Computer Science, M.S.",
+      sopRequired: true,
+      pageStatus: "ok",
+      resumeChunks: [{ id: "R1", text: resume }],
+      pageExcerpts: [],
+      pairs: [
+        judgedPair(
+          "faculty",
+          "Stephen R. Beard",
+          "Works on hardware-software boundary security for embedded systems research.",
+          resume,
+        ),
+        judgedPair(
+          "course",
+          "CSC 5550 - Research in Operating Systems",
+          "Graduate seminar on operating systems research methods and systems papers.",
+          resume,
+        ),
+      ],
+      weak: false,
+      roster,
+    });
+    expect(draft.paragraph).toContain("Stephen R. Beard");
+    expect(draft.paragraph).not.toMatch(/Stephen R\.\s+\[STUDENT: add detail\]\s+Beard/);
+
+    const guarded = guardNames(
+      draft.paragraph,
+      {
+        faculty: ["Stephen R. Beard"],
+        courses: ["CSC 5550 - Research in Operating Systems"],
+      },
+      roster,
+    );
+    expect(guarded.text).toContain("Stephen R. Beard");
+    expect(guarded.text).not.toMatch(/Stephen R\.\s+\[STUDENT: add detail\]\s+Beard/);
+    expect(guarded.removed).toEqual([]);
+  });
+
   it("keeps an allowed professor and course", () => {
     const guarded = guardNames(
       "I want to study with Dr. Ada Lovelace and take CSC530.",
