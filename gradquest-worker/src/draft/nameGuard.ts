@@ -12,18 +12,23 @@ export function guardNames(
   allowed: AllowedNames,
   roster: NameRoster = EMPTY_ROSTER,
 ): { text: string; removed: string[] } {
-  const protectedSpans = phraseSpans(draft, [...roster.courses, ...allowed.courses]);
-  const allowedFaculty = new Set(allowed.faculty.map(facultyKey));
+  const allowedPeople = new Set(allowed.faculty.map(personKey).filter(Boolean));
+  const keptNames = uniqueNames([
+    ...allowed.faculty,
+    ...roster.faculty.filter((name) => allowedPeople.has(personKey(name))),
+  ]);
+  const restored = restoreKeptNames(draft, keptNames);
+  const protectedSpans = phraseSpans(restored, [...roster.courses, ...allowed.courses, ...keptNames]);
   const spans: Span[] = [];
   for (const name of roster.faculty) {
     const phrase = facultyKey(name);
-    if (!phrase || allowedFaculty.has(phrase)) continue;
-    for (const span of facultySpans(draft, phrase)) {
+    if (!phrase || allowedPeople.has(personKey(name))) continue;
+    for (const span of facultySpans(restored, phrase)) {
       if (overlaps(span, protectedSpans)) continue;
       spans.push(span);
     }
   }
-  for (const match of draft.matchAll(new RegExp(COURSE, "g"))) {
+  for (const match of restored.matchAll(new RegExp(COURSE, "g"))) {
     if (match.index === undefined) continue;
     const span = { start: match.index, end: match.index + match[0].length };
     if (isAllowedCourse(match[0], allowed) || overlaps(span, protectedSpans)) continue;
@@ -41,13 +46,38 @@ export function guardNames(
   let text = "";
   const removed: string[] = [];
   for (const span of chosen) {
-    text += draft.slice(cursor, span.start);
+    text += restored.slice(cursor, span.start);
     text += "[STUDENT: add detail]";
-    removed.push(draft.slice(span.start, span.end));
+    removed.push(restored.slice(span.start, span.end));
     cursor = span.end;
   }
-  text += draft.slice(cursor);
+  text += restored.slice(cursor);
   return { text, removed };
+}
+
+function uniqueNames(names: string[]): string[] {
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  for (const name of names) {
+    const key = facultyKey(name);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    unique.push(name.trim());
+  }
+  return unique;
+}
+
+function restoreKeptNames(draft: string, names: string[]): string {
+  const ordered = names.filter((name) => name.split(/\s+/).length >= 2);
+  ordered.sort((left, right) => right.length - left.length);
+  let text = draft;
+  const gap = String.raw`(?:\s+\[STUDENT: add detail\]\s+|\s+)`;
+  for (const name of ordered) {
+    const words = name.split(/\s+/).filter(Boolean);
+    const pattern = words.map(escapeRegExp).join(gap);
+    text = text.replace(new RegExp(pattern, "gu"), words.join(" "));
+  }
+  return text;
 }
 
 export function rosterFromSnapshot(json: string | undefined): NameRoster {
@@ -124,4 +154,12 @@ function facultyKey(name: string): string {
     .replace(/(?:['’]s)+$/u, "")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function personKey(name: string): string {
+  return facultyKey(name)
+    .split(" ")
+    .filter((word) => !/^[A-Za-z]\.$/.test(word))
+    .join(" ")
+    .toLowerCase();
 }
