@@ -3,7 +3,10 @@ package com.project03.security;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
 
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.Optional;
 
@@ -18,26 +21,38 @@ public final class CookieUtils {
         .findFirst();
   }
 
-  public static void addCookie(HttpServletResponse response, String name, String value, int maxAge) {
-    Cookie cookie = new Cookie(name, value);
-    cookie.setPath("/");
-    cookie.setHttpOnly(true);
-    cookie.setMaxAge(maxAge);
-    cookie.setSecure(true);
-    response.addCookie(cookie);
+  /**
+   * Write an HttpOnly cookie. On HTTPS (or when {@code forceSecure}), uses
+   * {@code Secure; SameSite=None} so cross-origin FE↔API OAuth round-trips work.
+   * On plain HTTP (local), uses {@code SameSite=Lax} without Secure so localhost works.
+   */
+  public static void addCookie(
+      HttpServletRequest request,
+      HttpServletResponse response,
+      String name,
+      String value,
+      int maxAgeSeconds
+  ) {
+    boolean secure = request.isSecure() || "https".equalsIgnoreCase(request.getHeader("X-Forwarded-Proto"));
+    ResponseCookie cookie = ResponseCookie.from(name, value)
+        .path("/")
+        .httpOnly(true)
+        .maxAge(Duration.ofSeconds(maxAgeSeconds))
+        .secure(secure)
+        .sameSite(secure ? "None" : "Lax")
+        .build();
+    response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
   }
 
   public static void deleteCookie(HttpServletRequest request, HttpServletResponse response, String name) {
-    if (request.getCookies() == null) return;
-    for (Cookie cookie : request.getCookies()) {
-      if (cookie.getName().equals(name)) {
-        cookie.setValue("");
-        cookie.setPath("/");
-        cookie.setMaxAge(0);
-        cookie.setHttpOnly(true);
-        cookie.setSecure(true);
-        response.addCookie(cookie);
-      }
-    }
+    boolean secure = request.isSecure() || "https".equalsIgnoreCase(request.getHeader("X-Forwarded-Proto"));
+    ResponseCookie cookie = ResponseCookie.from(name, "")
+        .path("/")
+        .httpOnly(true)
+        .maxAge(Duration.ZERO)
+        .secure(secure)
+        .sameSite(secure ? "None" : "Lax")
+        .build();
+    response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
   }
 }

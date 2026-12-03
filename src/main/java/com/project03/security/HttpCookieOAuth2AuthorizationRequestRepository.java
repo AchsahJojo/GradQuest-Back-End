@@ -32,6 +32,7 @@ public class HttpCookieOAuth2AuthorizationRequestRepository
       return;
     }
     CookieUtils.addCookie(
+        request,
         response,
         OAUTH2_AUTH_REQUEST_COOKIE_NAME,
         serialize(authorizationRequest),
