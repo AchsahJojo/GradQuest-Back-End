@@ -40,7 +40,8 @@ public class OAuthSecurityConfig {
       HttpSecurity http,
       ClientRegistrationRepository registrations,
       OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest> accessTokenResponseClient,
-      HttpCookieOAuth2AuthorizationRequestRepository authRequestRepo
+      HttpCookieOAuth2AuthorizationRequestRepository authRequestRepo,
+      OAuthFailureHandler oauthFailureHandler
   ) throws Exception {
 
     http
@@ -50,7 +51,7 @@ public class OAuthSecurityConfig {
             .requestMatchers("/", "/index.html", "/error",
                 "/api/logout",
                 "/oauth2/final", "/dev/login").permitAll()
-            .requestMatchers(HttpMethod.GET, "/api/me").permitAll()
+            .requestMatchers(HttpMethod.GET, "/api/me", "/api/auth/providers").permitAll()
             .requestMatchers(HttpMethod.PATCH, "/api/me").authenticated()
             .requestMatchers("/oauth2/**", "/login/**", "/logout").permitAll()
             .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
@@ -68,9 +69,7 @@ public class OAuthSecurityConfig {
             )
             .tokenEndpoint(te -> te.accessTokenResponseClient(accessTokenResponseClient))
             .defaultSuccessUrl("/oauth2/final", true)
-
-            // ✅ this is the key: show the real reason
-            .failureHandler(new OAuthFailureHandler())
+            .failureHandler(oauthFailureHandler)
         )
         .logout(logout -> logout
             .logoutUrl("/api/logout")
