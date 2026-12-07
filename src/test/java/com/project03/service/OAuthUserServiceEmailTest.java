@@ -79,4 +79,89 @@ class OAuthUserServiceEmailTest {
 
         assertThat(result.getEmail()).isEqualTo("real@example.com");
     }
+
+    @Test
+    @DisplayName("Insert path returns created=true and tutorialSeen=false")
+    void createMarksJustCreated() {
+        when(userRepository.findByOauthProviderAndOauthProviderId("github", "1001"))
+                .thenReturn(Optional.empty());
+        when(userRepository.findByEmail("brand@example.com")).thenReturn(Optional.empty());
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> {
+            User u = inv.getArgument(0);
+            u.setId(50L);
+            return u;
+        });
+
+        OAuth2User principal = new DefaultOAuth2User(
+                List.of(new SimpleGrantedAuthority("ROLE_USER")),
+                Map.of(
+                        "id", 1001,
+                        "login", "brand",
+                        "name", "Brand New",
+                        "email", "brand@example.com"),
+                "id");
+
+        OAuthUserService.GetOrCreateResult result = service.getOrCreateUserResult(principal, "github");
+
+        assertThat(result.created()).isTrue();
+        assertThat(result.user().isTutorialSeen()).isFalse();
+        assertThat(result.user().getEmail()).isEqualTo("brand@example.com");
+    }
+
+    @Test
+    @DisplayName("Existing OAuth identity returns created=false and keeps tutorialSeen")
+    void existingNotCreated() {
+        User existing = new User();
+        existing.setId(8L);
+        existing.setOauthProvider("github");
+        existing.setOauthProviderId("88");
+        existing.setEmail("keep@example.com");
+        existing.setTutorialSeen(true);
+        when(userRepository.findByOauthProviderAndOauthProviderId("github", "88"))
+                .thenReturn(Optional.of(existing));
+
+        OAuth2User principal = new DefaultOAuth2User(
+                List.of(new SimpleGrantedAuthority("ROLE_USER")),
+                Map.of(
+                        "id", 88,
+                        "login", "keep",
+                        "name", "Keep",
+                        "email", "keep@example.com"),
+                "id");
+
+        OAuthUserService.GetOrCreateResult result = service.getOrCreateUserResult(principal, "github");
+
+        assertThat(result.created()).isFalse();
+        assertThat(result.user().isTutorialSeen()).isTrue();
+    }
+
+    @Test
+    @DisplayName("Email-link path updates provider but is not a create")
+    void emailLinkIsNotCreate() {
+        User existing = new User();
+        existing.setId(9L);
+        existing.setOauthProvider("discord");
+        existing.setOauthProviderId("old-discord");
+        existing.setEmail("shared@example.com");
+        existing.setTutorialSeen(true);
+        when(userRepository.findByOauthProviderAndOauthProviderId("github", "77"))
+                .thenReturn(Optional.empty());
+        when(userRepository.findByEmail("shared@example.com")).thenReturn(Optional.of(existing));
+
+        OAuth2User principal = new DefaultOAuth2User(
+                List.of(new SimpleGrantedAuthority("ROLE_USER")),
+                Map.of(
+                        "id", 77,
+                        "login", "shared",
+                        "name", "Shared",
+                        "email", "shared@example.com"),
+                "id");
+
+        OAuthUserService.GetOrCreateResult result = service.getOrCreateUserResult(principal, "github");
+
+        assertThat(result.created()).isFalse();
+        assertThat(result.user().getOauthProvider()).isEqualTo("github");
+        assertThat(result.user().getOauthProviderId()).isEqualTo("77");
+        assertThat(result.user().isTutorialSeen()).isTrue();
+    }
 }

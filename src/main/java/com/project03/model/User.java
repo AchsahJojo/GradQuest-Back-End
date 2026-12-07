@@ -40,6 +40,11 @@ public class User {
     @Column(name = "avatar_url", nullable = true)
     private String avatarUrl;
 
+    // Whether the new-user tutorial/walkthrough has already been completed.
+    // New accounts default false; migrate_tutorial_seen.sql sets existing rows true.
+    @Column(name = "tutorial_seen", nullable = false)
+    private boolean tutorialSeen = false;
+
     // Constructors
     public User() {}
 
@@ -73,4 +78,7 @@ public class User {
 
     public String getAvatarUrl() { return avatarUrl; }
     public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }
+
+    public boolean isTutorialSeen() { return tutorialSeen; }
+    public void setTutorialSeen(boolean tutorialSeen) { this.tutorialSeen = tutorialSeen; }
 }

@@ -17,6 +17,12 @@ import java.util.Optional;
 @Service
 public class OAuthUserService {
 
+    /**
+     * Result of {@link #getOrCreateUserResult}: the persisted user plus whether
+     * this call inserted a brand-new row (not an email-link / update).
+     */
+    public record GetOrCreateResult(User user, boolean created) {}
+
     private final UserRepository userRepository;
 
     @Autowired
@@ -34,6 +40,16 @@ public class OAuthUserService {
      */
     @Transactional
     public User getOrCreateUser(OAuth2User oauth2User, String registrationId) {
+        return getOrCreateUserResult(oauth2User, registrationId).user();
+    }
+
+    /**
+     * Same as {@link #getOrCreateUser} but also reports whether a new row was inserted.
+     * {@code created} is true only on the insert paths — linking an existing email
+     * account to a new OAuth provider is not a create.
+     */
+    @Transactional
+    public GetOrCreateResult getOrCreateUserResult(OAuth2User oauth2User, String registrationId) {
         Map<String, Object> attrs = oauth2User.getAttributes();
 
         String oauthProvider = registrationId.toLowerCase(); // "github", "discord"
@@ -117,6 +133,7 @@ public class OAuthUserService {
             oauthProvider, oauthProviderId);
 
         User user;
+        boolean created = false;
         if (existingUserOpt.isPresent()) {
             // Update existing user
             user = existingUserOpt.get();
@@ -166,32 +183,40 @@ public class OAuthUserService {
                     user = userRepository.save(user);
                 } else {
                     // Create new user with email
-                    user = new User();
-                    user.setEmail(email);
-                    user.setName(name);
-                    user.setOauthProvider(oauthProvider);
-                    user.setOauthProviderId(oauthProviderId);
-                    user.setAvatarUrl(avatarUrl);
+                    user = newUser(email, name, oauthProvider, oauthProviderId, avatarUrl);
                     user = userRepository.save(user);
+                    created = true;
                 }
             } else {
                 // Create new user without email or with fallback email
-                user = new User();
-                if (email != null && !email.isEmpty()) {
-                    user.setEmail(email);
-                }
-                if (name != null && !name.isEmpty()) {
-                    user.setName(name);
-                }
-                user.setOauthProvider(oauthProvider);
-                user.setOauthProviderId(oauthProviderId);
-                if (avatarUrl != null && !avatarUrl.isEmpty()) {
-                    user.setAvatarUrl(avatarUrl);
-                }
+                user = newUser(email, name, oauthProvider, oauthProviderId, avatarUrl);
                 user = userRepository.save(user);
+                created = true;
             }
         }
 
+        return new GetOrCreateResult(user, created);
+    }
+
+    private static User newUser(
+            String email,
+            String name,
+            String oauthProvider,
+            String oauthProviderId,
+            String avatarUrl) {
+        User user = new User();
+        if (email != null && !email.isEmpty()) {
+            user.setEmail(email);
+        }
+        if (name != null && !name.isEmpty()) {
+            user.setName(name);
+        }
+        user.setOauthProvider(oauthProvider);
+        user.setOauthProviderId(oauthProviderId);
+        if (avatarUrl != null && !avatarUrl.isEmpty()) {
+            user.setAvatarUrl(avatarUrl);
+        }
+        // tutorialSeen defaults to false on the entity for brand-new accounts
         return user;
     }
 

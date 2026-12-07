@@ -63,7 +63,7 @@ Prod already sets session cookies to `Secure` + `SameSite=None` for cross-origin
 
 ## Catalog and matching
 
-Catalog SQL is in `db/` (`seed_schools.sql`, `seed_program_terms.sql`, plus the `migrate_*.sql` scripts). `ddl-auto=update` can add empty columns/tables, but **apply the SQL migrations on shared Supabase** — especially `migrate_reminder_emails.sql` (Hibernate may fail turning `deadline_is_placeholder` into `NOT NULL` when existing rows are null). From the backend root:
+Catalog SQL is in `db/` (`seed_schools.sql`, `seed_program_terms.sql`, plus the `migrate_*.sql` scripts). `ddl-auto=update` can add empty columns/tables, but **apply the SQL migrations on shared Supabase** — especially `migrate_reminder_emails.sql` (Hibernate may fail turning `deadline_is_placeholder` into `NOT NULL` when existing rows are null) and `migrate_tutorial_seen.sql` (backfills existing `users.tutorial_seen` to `TRUE` so current accounts never re-see the walkthrough; new rows default `FALSE`). From the backend root:
 
 ```bash
 npm install --prefix ~/.cache/gradquest-db pg
@@ -89,7 +89,7 @@ A missing dimension is dropped and the remaining weights are renormalized. Budge
 
 The session cookie identifies the student. Do not pass `userId` or `studentId`. There is no `/api/users` API, and schools cannot be created, updated, or deleted over HTTP.
 
-- `GET /api/me` (includes `emailDeliverable`), `PATCH /api/me` with `{ "email" }` (Settings; rejects noreply), `POST /api/logout`
+- `GET /api/me` (includes `emailDeliverable`, `tutorialSeen`, and `justCreated` when the user row was inserted on this request), `PATCH /api/me` with `{ "email" }` and/or `{ "tutorialSeen": true }` (Settings; rejects noreply), `POST /api/logout`
 - `POST /dev/login` (dev profile only)
 - `GET`, `POST`, `PUT`, `DELETE /api/preferences`
 - `GET /api/schools`, `GET /api/schools/{schoolId}`, `GET /api/schools/top5`, `POST /api/schools/search`
