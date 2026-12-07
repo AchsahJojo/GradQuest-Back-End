@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.project03.dto.SopOverlapResponse;
 import com.project03.dto.SopResumeDeleteResponse;
+import com.project03.dto.SopResumeResponse;
 import com.project03.model.User;
 import com.project03.repository.UserRepository;
 import com.project03.service.CurrentUserService;
@@ -21,8 +22,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 class SopControllerTest {
 
@@ -103,5 +106,56 @@ class SopControllerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isSameAs(body);
         verify(sop).deleteResume(user);
+    }
+
+    @Test
+    @DisplayName("GET résumé without a session is 401 through require")
+    void getResumeWithoutSessionIsUnauthorized() {
+        CurrentUserService realUser = new CurrentUserService(
+                mock(UserRepository.class), mock(OAuthUserService.class));
+        SopService untouched = mock(SopService.class);
+        SopController sessionless = new SopController(realUser, untouched);
+
+        assertThatThrownBy(() -> sessionless.getResume(null))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(error -> {
+                    ResponseStatusException status = (ResponseStatusException) error;
+                    assertThat(status.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+                    assertThat(status.getReason()).isEqualTo("Not signed in");
+                });
+        verifyNoInteractions(untouched);
+    }
+
+    @Test
+    @DisplayName("GET résumé returns remembered metadata for the session user")
+    void getResumeForwardsSessionUser() {
+        User user = new User();
+        user.setId(4L);
+        when(currentUser.require(auth)).thenReturn(user);
+        SopResumeResponse body = new SopResumeResponse();
+        body.setStored(true);
+        body.setFilename("Achsah_resume.pdf");
+        body.setUploadedAt(LocalDateTime.of(2026, 12, 6, 21, 0));
+        when(sop.getResume(user)).thenReturn(Optional.of(body));
+
+        ResponseEntity<SopResumeResponse> response = controller.getResume(auth);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isSameAs(body);
+        verify(sop).getResume(user);
+    }
+
+    @Test
+    @DisplayName("GET résumé is 404 when the user has no remembered résumé")
+    void getResumeMissingIsNotFound() {
+        User user = new User();
+        user.setId(4L);
+        when(currentUser.require(auth)).thenReturn(user);
+        when(sop.getResume(user)).thenReturn(Optional.empty());
+
+        ResponseEntity<SopResumeResponse> response = controller.getResume(auth);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(response.getBody()).isNull();
     }
 }

@@ -9,12 +9,15 @@ import com.project03.dto.SopResumeDeleteResponse;
 import com.project03.dto.SopResumeResponse;
 import com.project03.model.School;
 import com.project03.model.User;
+import com.project03.model.UserResume;
 import com.project03.repository.SchoolRepository;
+import com.project03.repository.UserResumeRepository;
 import com.project03.sop.SopAllowlist;
 import com.project03.sop.SopWorkerClient;
 import com.project03.sop.SopWorkerException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -22,6 +25,7 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 
 @Service
 public class SopService {
@@ -31,10 +35,12 @@ public class SopService {
     static final int MAX_RESUME_TEXT = 50_000;
 
     private final SchoolRepository schools;
+    private final UserResumeRepository resumes;
     private final SopWorkerClient worker;
 
-    public SopService(SchoolRepository schools, SopWorkerClient worker) {
+    public SopService(SchoolRepository schools, UserResumeRepository resumes, SopWorkerClient worker) {
         this.schools = schools;
+        this.resumes = resumes;
         this.worker = worker;
     }
 
@@ -58,6 +64,11 @@ public class SopService {
         return response;
     }
 
+    public Optional<SopResumeResponse> getResume(User user) {
+        return resumes.findByUser(user).map(this::fromStored);
+    }
+
+    @Transactional
     public SopResumeResponse storeResume(User user, long schoolId, byte[] bytes, String filename, String mediaType) {
         requireSchool(schoolId);
         if (bytes == null || bytes.length == 0) {
@@ -66,19 +77,20 @@ public class SopService {
         if (bytes.length > MAX_RESUME_BYTES) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Resume must be 5 MB or smaller");
         }
+        String safeName = filename == null || filename.isBlank() ? "resume" : filename.trim();
+        String safeMedia = mediaType == null ? "application/octet-stream" : mediaType;
         Map<String, Object> body = new HashMap<>();
         body.put("userId", String.valueOf(user.getId()));
         body.put("schoolId", schoolId);
-        body.put("filename", filename == null || filename.isBlank() ? "resume" : filename);
-        body.put("mediaType", mediaType == null ? "application/octet-stream" : mediaType);
+        body.put("filename", safeName);
+        body.put("mediaType", safeMedia);
         body.put("bytesBase64", Base64.getEncoder().encodeToString(bytes));
         JsonNode node = worker.post("/internal/resume", body);
-        SopResumeResponse response = new SopResumeResponse();
-        response.setStored(node.path("stored").asBoolean(false));
-        response.setChunks(node.path("chunks").asInt(0));
-        return response;
+        UserResume saved = remember(user, safeName, UserResume.Source.file, safeMedia);
+        return fromWorker(node, saved);
     }
 
+    @Transactional
     public SopResumeResponse storeResumeText(User user, long schoolId, String text) {
         requireSchool(schoolId);
         String cleaned = text == null ? "" : text.trim();
@@ -95,12 +107,11 @@ public class SopService {
         body.put("mediaType", "text/plain");
         body.put("text", cleaned);
         JsonNode node = worker.post("/internal/resume", body);
-        SopResumeResponse response = new SopResumeResponse();
-        response.setStored(node.path("stored").asBoolean(false));
-        response.setChunks(node.path("chunks").asInt(0));
-        return response;
+        UserResume saved = remember(user, "resume.txt", UserResume.Source.paste, "text/plain");
+        return fromWorker(node, saved);
     }
 
+    @Transactional
     public SopResumeResponse storeResumeFile(User user, long schoolId, MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Upload a resume");
@@ -115,6 +126,7 @@ public class SopService {
         }
     }
 
+    @Transactional
     public SopResumeDeleteResponse deleteResume(User user) {
         Map<String, Object> body = new HashMap<>();
         body.put("userId", String.valueOf(user.getId()));
@@ -122,6 +134,9 @@ public class SopService {
         SopResumeDeleteResponse response = new SopResumeDeleteResponse();
         response.setDeleted(node.path("deleted").asBoolean(false));
         node.path("failed").forEach(item -> response.getFailed().add(item.asText()));
+        if (response.isDeleted()) {
+            resumes.deleteByUser(user);
+        }
         return response;
     }
 
@@ -171,6 +186,35 @@ public class SopService {
         response.setSopRequired(school.getSopRequired());
         response.setPageStatus(text(node, "pageStatus", SopAllowlist.contains(school.getProgramPageUrl()) ? "ok" : "not_allowlisted"));
         node.path("citations").forEach(item -> response.getCitations().add(item.asText()));
+        return response;
+    }
+
+    private UserResume remember(User user, String filename, UserResume.Source source, String mediaType) {
+        UserResume row = resumes.findByUser(user).orElseGet(() -> {
+            UserResume created = new UserResume();
+            created.setUser(user);
+            return created;
+        });
+        row.setFilename(filename);
+        row.setSource(source);
+        row.setMediaType(mediaType);
+        return resumes.save(row);
+    }
+
+    private SopResumeResponse fromWorker(JsonNode node, UserResume saved) {
+        SopResumeResponse response = fromStored(saved);
+        response.setStored(node.path("stored").asBoolean(false));
+        response.setChunks(node.path("chunks").asInt(0));
+        return response;
+    }
+
+    private SopResumeResponse fromStored(UserResume saved) {
+        SopResumeResponse response = new SopResumeResponse();
+        response.setStored(true);
+        response.setFilename(saved.getFilename());
+        response.setSource(saved.getSource() == null ? null : saved.getSource().name());
+        response.setMediaType(saved.getMediaType());
+        response.setUploadedAt(saved.getUploadedAt());
         return response;
     }
 
