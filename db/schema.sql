@@ -10,6 +10,9 @@ CREATE TABLE IF NOT EXISTS public.users (
     avatar_url        varchar(255),
     oauth_provider    varchar(255) NOT NULL DEFAULT 'unknown',
     oauth_provider_id varchar(255) NOT NULL DEFAULT '',
+    -- New-user tutorial: FALSE for brand-new accounts; migrate_tutorial_seen.sql
+    -- backfills existing rows to TRUE so current users never re-see it.
+    tutorial_seen     boolean NOT NULL DEFAULT FALSE,
     CONSTRAINT users_provider_identity_uk UNIQUE (oauth_provider, oauth_provider_id)
 );
 

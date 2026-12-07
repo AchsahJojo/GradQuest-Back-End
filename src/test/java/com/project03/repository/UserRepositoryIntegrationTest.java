@@ -34,7 +34,23 @@ class UserRepositoryIntegrationTest {
         assertThat(found).isPresent();
         assertThat(found.get().getEmail()).isEqualTo("test@example.com");
         assertThat(found.get().getName()).isEqualTo("Test User");
+        assertThat(found.get().isTutorialSeen()).isFalse();
 
         assertThat(userRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("tutorialSeen persists when set true")
+    void tutorialSeenRoundTrip() {
+        User u = new User();
+        u.setEmail("seen@example.com");
+        u.setName("Seen User");
+        u.setOauthProvider("dev");
+        u.setOauthProviderId("dev-seen");
+        u.setTutorialSeen(true);
+
+        User saved = userRepository.saveAndFlush(u);
+        userRepository.findById(saved.getId()).ifPresent(loaded ->
+                assertThat(loaded.isTutorialSeen()).isTrue());
     }
 }

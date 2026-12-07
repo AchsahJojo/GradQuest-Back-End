@@ -37,6 +37,7 @@ class MeControllerEmailTest {
         user.setEmail("login@github.noreply");
         user.setName("Tester");
         user.setOauthProvider("github");
+        user.setTutorialSeen(false);
         auth = new UsernamePasswordAuthenticationToken("tester", "n/a");
         when(currentUser.require(auth)).thenReturn(user);
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -49,14 +50,16 @@ class MeControllerEmailTest {
         body.setEmail("achsah@example.com");
         when(userRepository.findByEmail("achsah@example.com")).thenReturn(Optional.empty());
 
-        ResponseEntity<?> response = controller.updateEmail(auth, body);
+        ResponseEntity<?> response = controller.updateMe(auth, body);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         @SuppressWarnings("unchecked")
         Map<String, Object> json = (Map<String, Object>) response.getBody();
         assertThat(json.get("email")).isEqualTo("achsah@example.com");
         assertThat(json.get("emailDeliverable")).isEqualTo(true);
+        assertThat(json.get("tutorialSeen")).isEqualTo(false);
         assertThat(user.getEmail()).isEqualTo("achsah@example.com");
+        assertThat(user.isTutorialSeen()).isFalse();
         verify(userRepository).save(user);
     }
 
@@ -66,7 +69,7 @@ class MeControllerEmailTest {
         UpdateEmailRequest body = new UpdateEmailRequest();
         body.setEmail("me@discord.noreply");
 
-        ResponseEntity<?> response = controller.updateEmail(auth, body);
+        ResponseEntity<?> response = controller.updateMe(auth, body);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(user.getEmail()).isEqualTo("login@github.noreply");
@@ -82,8 +85,56 @@ class MeControllerEmailTest {
         other.setEmail("taken@example.com");
         when(userRepository.findByEmail("taken@example.com")).thenReturn(Optional.of(other));
 
-        ResponseEntity<?> response = controller.updateEmail(auth, body);
+        ResponseEntity<?> response = controller.updateMe(auth, body);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    }
+
+    @Test
+    @DisplayName("PATCH /api/me marks tutorialSeen without requiring email")
+    void patchMarksTutorialSeen() {
+        UpdateEmailRequest body = new UpdateEmailRequest();
+        body.setTutorialSeen(true);
+
+        ResponseEntity<?> response = controller.updateMe(auth, body);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> json = (Map<String, Object>) response.getBody();
+        assertThat(json.get("tutorialSeen")).isEqualTo(true);
+        assertThat(json.get("email")).isEqualTo("login@github.noreply");
+        assertThat(user.isTutorialSeen()).isTrue();
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    @DisplayName("PATCH /api/me ignores tutorialSeen false and still requires a recognized field")
+    void patchIgnoresTutorialSeenFalseAlone() {
+        UpdateEmailRequest body = new UpdateEmailRequest();
+        body.setTutorialSeen(false);
+
+        ResponseEntity<?> response = controller.updateMe(auth, body);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(user.isTutorialSeen()).isFalse();
+    }
+
+    @Test
+    @DisplayName("PATCH /api/me can update email and tutorialSeen together")
+    void patchEmailAndTutorialSeen() {
+        UpdateEmailRequest body = new UpdateEmailRequest();
+        body.setEmail("achsah@example.com");
+        body.setTutorialSeen(true);
+        when(userRepository.findByEmail("achsah@example.com")).thenReturn(Optional.empty());
+
+        ResponseEntity<?> response = controller.updateMe(auth, body);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> json = (Map<String, Object>) response.getBody();
+        assertThat(json.get("email")).isEqualTo("achsah@example.com");
+        assertThat(json.get("tutorialSeen")).isEqualTo(true);
+        assertThat(user.getEmail()).isEqualTo("achsah@example.com");
+        assertThat(user.isTutorialSeen()).isTrue();
     }
 }

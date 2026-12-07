@@ -58,8 +58,12 @@ public class MeController {
     }
 
     User user;
+    boolean justCreated = false;
     try {
-      user = oauthUserService.getOrCreateUser(oauth2User, registrationId);
+      OAuthUserService.GetOrCreateResult result =
+          oauthUserService.getOrCreateUserResult(oauth2User, registrationId);
+      user = result.user();
+      justCreated = result.created();
     } catch (Exception e) {
       Map<String, Object> attrs = oauth2User.getAttributes();
       Map<String, Object> out = new LinkedHashMap<>();
@@ -143,43 +147,57 @@ public class MeController {
     out.put("avatar_url", avatar);
     out.put("provider", registrationId);
     out.put("emailDeliverable", EmailDeliverability.isDeliverable(email));
+    out.put("tutorialSeen", user.isTutorialSeen());
+    out.put("justCreated", justCreated);
 
     return out;
   }
 
   /**
-   * Settings: collect/replace email when OAuth only gave a noreply address.
-   * Body: {@code { "email": "you@example.com" }}
+   * Settings / onboarding updates for the signed-in user.
+   * Body may include {@code { "email": "you@example.com" }} and/or
+   * {@code { "tutorialSeen": true }}. At least one recognized field is required.
    */
   @PatchMapping("/api/me")
   @Transactional
-  public ResponseEntity<?> updateEmail(
+  public ResponseEntity<?> updateMe(
       Authentication authentication,
       @RequestBody UpdateEmailRequest request) {
     User user = currentUser.require(authentication);
 
-    String raw = request != null ? request.getEmail() : null;
-    if (raw == null || raw.isBlank()) {
-      return ResponseEntity.badRequest().body(Map.of("error", "email is required"));
-    }
-    String email = raw.trim();
-    if (!BASIC_EMAIL.matcher(email).matches()) {
-      return ResponseEntity.badRequest().body(Map.of("error", "Enter a valid email address"));
-    }
-    String skip = EmailDeliverability.skipReason(email);
-    if (skip != null) {
-      return ResponseEntity.badRequest().body(Map.of(
-          "error", "Use a real inbox — noreply addresses cannot receive reminders",
-          "reason", skip));
+    boolean hasEmail = request != null && request.getEmail() != null && !request.getEmail().isBlank();
+    boolean markTutorialSeen = request != null && Boolean.TRUE.equals(request.getTutorialSeen());
+
+    if (!hasEmail && !markTutorialSeen) {
+      return ResponseEntity.badRequest()
+          .body(Map.of("error", "email or tutorialSeen is required"));
     }
 
-    Optional<User> taken = userRepository.findByEmail(email);
-    if (taken.isPresent() && !taken.get().getId().equals(user.getId())) {
-      return ResponseEntity.status(HttpStatus.CONFLICT)
-          .body(Map.of("error", "That email is already in use"));
+    if (hasEmail) {
+      String email = request.getEmail().trim();
+      if (!BASIC_EMAIL.matcher(email).matches()) {
+        return ResponseEntity.badRequest().body(Map.of("error", "Enter a valid email address"));
+      }
+      String skip = EmailDeliverability.skipReason(email);
+      if (skip != null) {
+        return ResponseEntity.badRequest().body(Map.of(
+            "error", "Use a real inbox — noreply addresses cannot receive reminders",
+            "reason", skip));
+      }
+
+      Optional<User> taken = userRepository.findByEmail(email);
+      if (taken.isPresent() && !taken.get().getId().equals(user.getId())) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(Map.of("error", "That email is already in use"));
+      }
+
+      user.setEmail(email);
     }
 
-    user.setEmail(email);
+    if (markTutorialSeen) {
+      user.setTutorialSeen(true);
+    }
+
     userRepository.save(user);
 
     Map<String, Object> out = new LinkedHashMap<>();
@@ -190,7 +208,8 @@ public class MeController {
     out.put("name", user.getName());
     out.put("avatar_url", user.getAvatarUrl());
     out.put("provider", user.getOauthProvider());
-    out.put("emailDeliverable", true);
+    out.put("emailDeliverable", EmailDeliverability.isDeliverable(user.getEmail()));
+    out.put("tutorialSeen", user.isTutorialSeen());
     return ResponseEntity.ok(out);
   }
 }

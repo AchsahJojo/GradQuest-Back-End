@@ -51,6 +51,8 @@ async function main() {
     // Reminder email columns (deadline_date / notify_at / flags). Required before
     // boot when ddl-auto cannot add NOT NULL columns onto existing null rows.
     await runFile(client, "migrate_reminder_emails.sql");
+    // users.tutorial_seen: backfill existing accounts to TRUE, new rows default FALSE.
+    await runFile(client, "migrate_tutorial_seen.sql");
     // Replaces catalog with verified 25 programs + term rows
     await runFile(client, "seed_schools.sql");
     await runFile(client, "seed_program_terms.sql");
