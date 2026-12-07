@@ -37,7 +37,6 @@ import com.project03.service.ReminderService;
 @WebMvcTest({
         HomeController.class,
         MeController.class,
-        OAuthFinalController.class,
         ReminderController.class,
         SchoolController.class,
         StudentPreferenceController.class,
