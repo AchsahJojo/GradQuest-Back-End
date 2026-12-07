@@ -15,9 +15,12 @@ import com.project03.dto.SopDraftResponse;
 import com.project03.dto.SopOverlapResponse;
 import com.project03.dto.SopProgramResponse;
 import com.project03.dto.SopResumeDeleteResponse;
+import com.project03.dto.SopResumeResponse;
 import com.project03.model.School;
 import com.project03.model.User;
+import com.project03.model.UserResume;
 import com.project03.repository.SchoolRepository;
+import com.project03.repository.UserResumeRepository;
 import com.project03.sop.SopAllowlist;
 import com.project03.sop.SopWorkerClient;
 import org.junit.jupiter.api.DisplayName;
@@ -25,6 +28,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -32,8 +37,9 @@ import java.util.Optional;
 class SopServiceTest {
 
     private final SchoolRepository schools = mock(SchoolRepository.class);
+    private final UserResumeRepository resumes = mock(UserResumeRepository.class);
     private final SopWorkerClient worker = mock(SopWorkerClient.class);
-    private final SopService service = new SopService(schools, worker);
+    private final SopService service = new SopService(schools, resumes, worker);
     private final ObjectMapper mapper = new ObjectMapper();
 
     @Test
@@ -214,6 +220,74 @@ class SopServiceTest {
         assertThat(body.getValue()).containsEntry("userId", "4");
         assertThat(body.getValue()).doesNotContainKey("url");
         verify(schools, never()).findById(any());
+        verify(resumes, never()).deleteByUser(any());
+    }
+
+    @Test
+    @DisplayName("successful delete clears remembered résumé metadata")
+    void deleteResumeClearsMetadataWhenWorkerDeletes() throws Exception {
+        User student = user();
+        when(worker.post(eq("/internal/resume/delete"), any())).thenReturn(mapper.readTree("""
+                {"deleted":true,"failed":[]}
+                """));
+
+        SopResumeDeleteResponse response = service.deleteResume(student);
+
+        assertThat(response.isDeleted()).isTrue();
+        verify(resumes).deleteByUser(student);
+    }
+
+    @Test
+    @DisplayName("file upload remembers filename and uploaded time after the worker stores chunks")
+    void storeResumeRemembersMetadata() throws Exception {
+        School school = school(6L, SopAllowlist.CSUF_MS_CS, true);
+        when(schools.findById(6L)).thenReturn(Optional.of(school));
+        when(worker.post(eq("/internal/resume"), any())).thenReturn(mapper.readTree("""
+                {"stored":true,"chunks":3}
+                """));
+        when(resumes.findByUser(any())).thenReturn(Optional.empty());
+        when(resumes.save(any(UserResume.class))).thenAnswer(invocation -> {
+            UserResume saved = invocation.getArgument(0);
+            saved.setId(9L);
+            saved.setUploadedAt(LocalDateTime.of(2026, 12, 6, 21, 0));
+            return saved;
+        });
+
+        SopResumeResponse response = service.storeResume(
+                user(), 6L, "hello".getBytes(StandardCharsets.UTF_8), "Achsah_resume.pdf", "application/pdf");
+
+        assertThat(response.isStored()).isTrue();
+        assertThat(response.getChunks()).isEqualTo(3);
+        assertThat(response.getFilename()).isEqualTo("Achsah_resume.pdf");
+        assertThat(response.getSource()).isEqualTo("file");
+        assertThat(response.getMediaType()).isEqualTo("application/pdf");
+        assertThat(response.getUploadedAt()).isEqualTo(LocalDateTime.of(2026, 12, 6, 21, 0));
+
+        ArgumentCaptor<UserResume> saved = ArgumentCaptor.forClass(UserResume.class);
+        verify(resumes).save(saved.capture());
+        assertThat(saved.getValue().getFilename()).isEqualTo("Achsah_resume.pdf");
+        assertThat(saved.getValue().getSource()).isEqualTo(UserResume.Source.file);
+    }
+
+    @Test
+    @DisplayName("GET résumé returns remembered metadata for the session user")
+    void getResumeReturnsStoredMetadata() {
+        User student = user();
+        UserResume row = new UserResume();
+        row.setUser(student);
+        row.setFilename("Achsah_resume.pdf");
+        row.setSource(UserResume.Source.file);
+        row.setMediaType("application/pdf");
+        row.setUploadedAt(LocalDateTime.of(2026, 12, 6, 21, 0));
+        when(resumes.findByUser(student)).thenReturn(Optional.of(row));
+
+        Optional<SopResumeResponse> response = service.getResume(student);
+
+        assertThat(response).isPresent();
+        assertThat(response.get().isStored()).isTrue();
+        assertThat(response.get().getFilename()).isEqualTo("Achsah_resume.pdf");
+        assertThat(response.get().getUploadedAt()).isEqualTo(LocalDateTime.of(2026, 12, 6, 21, 0));
+        assertThat(response.get().getSource()).isEqualTo("file");
     }
 
     @Test

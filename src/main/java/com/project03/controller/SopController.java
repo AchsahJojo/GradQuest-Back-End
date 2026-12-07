@@ -14,6 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -44,6 +45,14 @@ public class SopController {
             Authentication authentication) {
         User user = currentUser.require(authentication);
         return ResponseEntity.ok(sop.inspect(user, schoolId(body)));
+    }
+
+    @GetMapping("/resume")
+    public ResponseEntity<SopResumeResponse> getResume(Authentication authentication) {
+        User user = currentUser.require(authentication);
+        return sop.getResume(user)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @PostMapping(value = "/resume", consumes = MediaType.APPLICATION_JSON_VALUE)
