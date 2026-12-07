@@ -18,6 +18,33 @@ GitHub OAuth is optional in dev. Without credentials, GitHub login is disabled. 
 
 That route exists only on the `dev` profile. The Expo app shows the button when `EXPO_PUBLIC_DEV_LOGIN=true`.
 
+### Production OAuth (GitHub required, Discord optional)
+
+Google login was removed on purpose — keep GitHub + Discord only.
+
+**Console apps Achsah must create (values never go in git):**
+
+| Provider | Console | Redirect URI to register |
+|----------|---------|--------------------------|
+| GitHub | GitHub → Settings → Developer settings → OAuth Apps | `{APP_BASE_URL}/login/oauth2/code/github` |
+| Discord (optional) | Discord Developer Portal → OAuth2 | `{APP_BASE_URL}/login/oauth2/code/discord` |
+
+**Host config vars (names only):**
+
+| Name | Required | Purpose |
+|------|----------|---------|
+| `GITHUB_CLIENT_ID` | yes (prod) | GitHub OAuth app client id |
+| `GITHUB_CLIENT_SECRET` | yes (prod) | GitHub OAuth app client secret |
+| `DISCORD_CLIENT_ID` | no | Discord app client id |
+| `DISCORD_CLIENT_SECRET` | no | Discord app client secret |
+| `APP_BASE_URL` | yes (prod) | Public API origin used as `oauth.redirect-base` (no trailing slash) |
+| `FRONTEND_BASE_URL` | yes (prod FE) | Expo/web origin for CORS + post-login redirect (`frontend.base`) |
+| `cors.allowed-origins` / `CORS_ALLOWED_ORIGINS` | if FE origin ≠ `FRONTEND_BASE_URL` | Extra comma-separated origins |
+
+Prod already sets session cookies to `Secure` + `SameSite=None` for cross-origin FE↔API. `GET /api/auth/providers` lists which providers this process registered (no secrets).
+
+**Front-End prod:** set `EXPO_PUBLIC_API_BASE_URL` to the API origin. Leave `EXPO_PUBLIC_DEV_LOGIN` unset/`false` so the Dev login button stays hidden.
+
 ### Three terminals for the whole app
 
 1. **Statement worker**, only if you are exercising Statement drafts. In `gradquest-worker/`, copy `.dev.vars.example` to `.dev.vars` and run `npm run dev`. Point this API at the URL Wrangler prints with `SOP_WORKER_BASE_URL`, and set `SOP_WORKER_SECRET` to the same secret the worker uses. See `gradquest-worker/README.md`. The phone never calls the worker directly.
