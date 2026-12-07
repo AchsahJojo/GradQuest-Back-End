@@ -43,6 +43,8 @@ Google login was removed on purpose — keep GitHub + Discord only.
 
 Prod already sets session cookies to `Secure` + `SameSite=None` for cross-origin FE↔API. `GET /api/auth/providers` lists which providers this process registered (no secrets).
 
+After a successful OAuth login the API issues an HTTP redirect straight to `{FRONTEND_BASE_URL}/?oauth=ok` (no interstitial HTML page). Failures redirect to `{FRONTEND_BASE_URL}/?login=failed`. The session cookie is set before that redirect.
+
 **Front-End prod:** set `EXPO_PUBLIC_API_BASE_URL` to the API origin. Leave `EXPO_PUBLIC_DEV_LOGIN` unset/`false` so the Dev login button stays hidden.
 
 ### Three terminals for the whole app

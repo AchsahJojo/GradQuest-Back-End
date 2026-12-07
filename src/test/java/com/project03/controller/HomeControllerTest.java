@@ -24,6 +24,6 @@ class HomeControllerTest {
     void indexReturnsHtml() throws Exception {
         mockMvc.perform(get("/"))
                .andExpect(status().isOk())
-               .andExpect(content().string(org.hamcrest.Matchers.containsString("Project 3 Back-End")));
+               .andExpect(content().string(org.hamcrest.Matchers.containsString("GradQuest API")));
     }
 }
