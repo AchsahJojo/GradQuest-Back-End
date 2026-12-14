@@ -86,6 +86,19 @@ tasks.jacocoTestReport {
     }
 }
 
+// Fixed name so Heroku Procfile can reference a stable path (no glob/ls).
+tasks.named("bootJar") {
+    archiveFileName = "app.jar"
+}
+
+// Disable the non-executable "-plain.jar" companion artifact.
+tasks.named("jar") {
+    enabled = false
+}
+
+// Heroku gradle buildpack runs `./gradlew stage`.
+// Do NOT depend on clean here: sibling dependsOn(clean, bootJar) can let
+// clean run after bootJar and delete the jar before slug compile finishes.
 tasks.register("stage") {
-    dependsOn("clean", "bootJar")
+    dependsOn("bootJar")
 }
