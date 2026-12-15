@@ -92,6 +92,7 @@ A missing dimension is dropped and the remaining weights are renormalized. Budge
 The session cookie identifies the student. Do not pass `userId` or `studentId`. There is no `/api/users` API, and schools cannot be created, updated, or deleted over HTTP.
 
 - `GET /api/me` (includes `emailDeliverable`, `tutorialSeen`, and `justCreated` when the user row was inserted on this request), `PATCH /api/me` with `{ "email" }` and/or `{ "tutorialSeen": true }` (Settings; rejects noreply), `POST /api/logout`
+- Email/password (alongside GitHub OAuth): `POST /api/auth/signup` `{ "name", "email", "password" }`, `POST /api/auth/login` `{ "email", "password" }` — same session cookie as OAuth. Signup rejects an email already used by a GitHub/Discord account (message tells them to use that provider). Apply `db/migrate_email_credentials.sql` on Supabase before deploy (not in `apply.cjs`). Email verification and password reset are follow-ups.
 - `POST /dev/login` (dev profile only)
 - `GET`, `POST`, `PUT`, `DELETE /api/preferences`
 - `GET /api/schools`, `GET /api/schools/{schoolId}`, `GET /api/schools/top5`, `POST /api/schools/search`

@@ -64,7 +64,7 @@ class OAuthUserServiceEmailTest {
         existing.setEmail("login@github.noreply");
         when(userRepository.findByOauthProviderAndOauthProviderId("github", "99"))
                 .thenReturn(Optional.of(existing));
-        when(userRepository.findByEmail("real@example.com")).thenReturn(Optional.empty());
+        when(userRepository.findByEmailIgnoreCase("real@example.com")).thenReturn(Optional.empty());
 
         OAuth2User principal = new DefaultOAuth2User(
                 List.of(new SimpleGrantedAuthority("ROLE_USER")),
@@ -85,7 +85,7 @@ class OAuthUserServiceEmailTest {
     void createMarksJustCreated() {
         when(userRepository.findByOauthProviderAndOauthProviderId("github", "1001"))
                 .thenReturn(Optional.empty());
-        when(userRepository.findByEmail("brand@example.com")).thenReturn(Optional.empty());
+        when(userRepository.findByEmailIgnoreCase("brand@example.com")).thenReturn(Optional.empty());
         when(userRepository.save(any(User.class))).thenAnswer(inv -> {
             User u = inv.getArgument(0);
             u.setId(50L);
@@ -146,7 +146,7 @@ class OAuthUserServiceEmailTest {
         existing.setTutorialSeen(true);
         when(userRepository.findByOauthProviderAndOauthProviderId("github", "77"))
                 .thenReturn(Optional.empty());
-        when(userRepository.findByEmail("shared@example.com")).thenReturn(Optional.of(existing));
+        when(userRepository.findByEmailIgnoreCase("shared@example.com")).thenReturn(Optional.of(existing));
 
         OAuth2User principal = new DefaultOAuth2User(
                 List.of(new SimpleGrantedAuthority("ROLE_USER")),

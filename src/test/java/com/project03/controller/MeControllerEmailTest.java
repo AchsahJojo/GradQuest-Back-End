@@ -48,7 +48,7 @@ class MeControllerEmailTest {
     void patchSavesEmail() {
         UpdateEmailRequest body = new UpdateEmailRequest();
         body.setEmail("achsah@example.com");
-        when(userRepository.findByEmail("achsah@example.com")).thenReturn(Optional.empty());
+        when(userRepository.findByEmailIgnoreCase("achsah@example.com")).thenReturn(Optional.empty());
 
         ResponseEntity<?> response = controller.updateMe(auth, body);
 
@@ -83,7 +83,7 @@ class MeControllerEmailTest {
         User other = new User();
         other.setId(99L);
         other.setEmail("taken@example.com");
-        when(userRepository.findByEmail("taken@example.com")).thenReturn(Optional.of(other));
+        when(userRepository.findByEmailIgnoreCase("taken@example.com")).thenReturn(Optional.of(other));
 
         ResponseEntity<?> response = controller.updateMe(auth, body);
 
@@ -125,7 +125,7 @@ class MeControllerEmailTest {
         UpdateEmailRequest body = new UpdateEmailRequest();
         body.setEmail("achsah@example.com");
         body.setTutorialSeen(true);
-        when(userRepository.findByEmail("achsah@example.com")).thenReturn(Optional.empty());
+        when(userRepository.findByEmailIgnoreCase("achsah@example.com")).thenReturn(Optional.empty());
 
         ResponseEntity<?> response = controller.updateMe(auth, body);
 

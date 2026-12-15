@@ -3,8 +3,10 @@ package com.project03.controller;
 import com.project03.dto.UpdateEmailRequest;
 import com.project03.model.User;
 import com.project03.repository.UserRepository;
+import com.project03.security.LocalUserPrincipal;
 import com.project03.service.CurrentUserService;
 import com.project03.service.EmailDeliverability;
+import com.project03.service.EmailPasswordAuthService;
 import com.project03.service.OAuthUserService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -43,8 +45,21 @@ public class MeController {
   }
 
   @GetMapping("/api/me")
-  public Map<String, Object> me(@AuthenticationPrincipal OAuth2User oauth2User, Authentication authentication) {
-    if (oauth2User == null) {
+  public Map<String, Object> me(
+      @AuthenticationPrincipal Object principal,
+      Authentication authentication) {
+    if (authentication == null || !authentication.isAuthenticated() || principal == null
+        || "anonymousUser".equals(principal)) {
+      return Map.of("authenticated", false);
+    }
+
+    if (principal instanceof LocalUserPrincipal) {
+      return currentUser.find(authentication)
+          .map(user -> EmailPasswordAuthService.toMeJson(user, false))
+          .orElse(Map.of("authenticated", false));
+    }
+
+    if (!(principal instanceof OAuth2User oauth2User)) {
       return Map.of("authenticated", false);
     }
 
@@ -174,8 +189,8 @@ public class MeController {
     }
 
     if (hasEmail) {
-      String email = request.getEmail().trim();
-      if (!BASIC_EMAIL.matcher(email).matches()) {
+      String email = EmailPasswordAuthService.normalizeEmail(request.getEmail());
+      if (email == null || !BASIC_EMAIL.matcher(email).matches()) {
         return ResponseEntity.badRequest().body(Map.of("error", "Enter a valid email address"));
       }
       String skip = EmailDeliverability.skipReason(email);
@@ -185,7 +200,7 @@ public class MeController {
             "reason", skip));
       }
 
-      Optional<User> taken = userRepository.findByEmail(email);
+      Optional<User> taken = userRepository.findByEmailIgnoreCase(email);
       if (taken.isPresent() && !taken.get().getId().equals(user.getId())) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
             .body(Map.of("error", "That email is already in use"));
