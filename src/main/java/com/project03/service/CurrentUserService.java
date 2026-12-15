@@ -2,6 +2,7 @@ package com.project03.service;
 
 import com.project03.model.User;
 import com.project03.repository.UserRepository;
+import com.project03.security.LocalUserPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
@@ -14,6 +15,7 @@ import java.util.Optional;
 /**
  * Resolves the logged-in User from the session. Controllers must use this instead of
  * accepting a userId from the request, so one user can never read or change another's data.
+ * Supports GitHub/Discord OAuth sessions and email/password ({@link LocalUserPrincipal}) sessions.
  */
 @Service
 public class CurrentUserService {
@@ -27,21 +29,31 @@ public class CurrentUserService {
     }
 
     public Optional<User> find(Authentication authentication) {
-        if (!(authentication instanceof OAuth2AuthenticationToken token)) {
+        if (authentication == null || !authentication.isAuthenticated()) {
             return Optional.empty();
         }
-        OAuth2User principal = token.getPrincipal();
-        String provider = token.getAuthorizedClientRegistrationId().toLowerCase();
 
-        Object idAttr = principal.getAttribute("id");
-        if (idAttr != null) {
-            Optional<User> existing =
-                userRepository.findByOauthProviderAndOauthProviderId(provider, String.valueOf(idAttr));
-            if (existing.isPresent()) {
-                return existing;
-            }
+        Object principal = authentication.getPrincipal();
+        if (principal instanceof LocalUserPrincipal local) {
+            return userRepository.findById(local.getUserId());
         }
-        return Optional.of(oauthUserService.getOrCreateUser(principal, provider));
+
+        if (authentication instanceof OAuth2AuthenticationToken token) {
+            OAuth2User oauthPrincipal = token.getPrincipal();
+            String provider = token.getAuthorizedClientRegistrationId().toLowerCase();
+
+            Object idAttr = oauthPrincipal.getAttribute("id");
+            if (idAttr != null) {
+                Optional<User> existing =
+                    userRepository.findByOauthProviderAndOauthProviderId(provider, String.valueOf(idAttr));
+                if (existing.isPresent()) {
+                    return existing;
+                }
+            }
+            return Optional.of(oauthUserService.getOrCreateUser(oauthPrincipal, provider));
+        }
+
+        return Optional.empty();
     }
 
     /** Returns the logged-in user, or responds 401 if there isn't one. */

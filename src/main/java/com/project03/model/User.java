@@ -40,6 +40,10 @@ public class User {
     @Column(name = "avatar_url", nullable = true)
     private String avatarUrl;
 
+    // BCrypt hash for email/password accounts; null for OAuth-only users.
+    @Column(name = "password_hash", nullable = true)
+    private String passwordHash;
+
     // Whether the new-user tutorial/walkthrough has already been completed.
     // New accounts default false; migrate_tutorial_seen.sql sets existing rows true.
     @Column(name = "tutorial_seen", nullable = false)
@@ -78,6 +82,9 @@ public class User {
 
     public String getAvatarUrl() { return avatarUrl; }
     public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }
+
+    public String getPasswordHash() { return passwordHash; }
+    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
 
     public boolean isTutorialSeen() { return tutorialSeen; }
     public void setTutorialSeen(boolean tutorialSeen) { this.tutorialSeen = tutorialSeen; }

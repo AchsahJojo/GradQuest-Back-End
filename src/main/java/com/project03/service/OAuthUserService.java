@@ -141,11 +141,12 @@ public class OAuthUserService {
             // Email: keep a deliverable Settings/DB address (PATCH /api/me). Do not
             // clobber it with OAuth/dev principal email — even when that principal
             // address is also deliverable (e.g. tester@dev.local vs a patched inbox).
-            if (email != null && !email.isEmpty() && !email.equals(user.getEmail())) {
+            // Never clear password_hash — email/password users may later link GitHub.
+            if (email != null && !email.isEmpty() && !email.equalsIgnoreCase(user.getEmail() == null ? "" : user.getEmail())) {
                 if (!EmailDeliverability.isDeliverable(user.getEmail())) {
-                    Optional<User> emailUser = userRepository.findByEmail(email);
+                    Optional<User> emailUser = userRepository.findByEmailIgnoreCase(email);
                     if (emailUser.isEmpty() || emailUser.get().getId().equals(user.getId())) {
-                        user.setEmail(email);
+                        user.setEmail(email.trim().toLowerCase());
                     }
                 }
             }
@@ -167,10 +168,10 @@ public class OAuthUserService {
                 email != null && !email.isEmpty() && !email.endsWith("@github.noreply") && !email.endsWith("@discord.noreply");
 
             if (emailLooksReal) {
-                Optional<User> emailUserOpt = userRepository.findByEmail(email);
+                Optional<User> emailUserOpt = userRepository.findByEmailIgnoreCase(email);
                 if (emailUserOpt.isPresent()) {
-                    // User exists with same email - update to use current OAuth provider
-                    // (Email is unique, so we can't have separate accounts per provider)
+                    // User exists with same email - update to use current OAuth provider.
+                    // Keeps password_hash so email login still works after GitHub link.
                     user = emailUserOpt.get();
                     user.setOauthProvider(oauthProvider);
                     user.setOauthProviderId(oauthProviderId);
@@ -206,7 +207,7 @@ public class OAuthUserService {
             String avatarUrl) {
         User user = new User();
         if (email != null && !email.isEmpty()) {
-            user.setEmail(email);
+            user.setEmail(email.trim().toLowerCase());
         }
         if (name != null && !name.isEmpty()) {
             user.setName(name);

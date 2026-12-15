@@ -7,6 +7,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.client.endpoint.OAuth2AccessTokenResponseClient;
 import org.springframework.security.oauth2.client.endpoint.OAuth2AuthorizationCodeGrantRequest;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
@@ -23,6 +25,16 @@ import java.util.List;
 
 @Configuration
 public class OAuthSecurityConfig {
+
+  /**
+   * CSRF stays disabled for the existing SPA + cross-origin cookie model
+   * (SameSite=None + CORS allowlist). Revisit if auth POSTs need stricter CSRF.
+   */
+
+  @Bean
+  PasswordEncoder passwordEncoder() {
+    return new BCryptPasswordEncoder();
+  }
 
   @Value("${frontend.base:http://localhost:8081}")
   private String frontendBase;
@@ -51,6 +63,8 @@ public class OAuthSecurityConfig {
         .authorizeHttpRequests(auth -> auth
             .requestMatchers("/", "/index.html", "/error",
                 "/api/logout",
+                "/api/auth/signup",
+                "/api/auth/login",
                 "/dev/login").permitAll()
             .requestMatchers(HttpMethod.GET, "/api/me", "/api/auth/providers").permitAll()
             .requestMatchers(HttpMethod.PATCH, "/api/me").authenticated()
